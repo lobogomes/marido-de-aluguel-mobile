@@ -70,6 +70,7 @@ frontend/
 - Branches: `main` (prod) → `develop` → `feat/*`, `fix/*`, `refactor/*`, `chore/*`
 - Commits: Conventional Commits (`feat:`, `fix:`, `chore:`, `refactor:`, `docs:`)
 - PRs sempre para `develop`, nunca direto para `main`
+- Nunca push para develop, sempre crie uma branch separada e faça o PR
 - Branch atual: `feat/commercial-rebuild`
 
 ## Comandos

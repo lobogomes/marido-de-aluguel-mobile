@@ -52,6 +52,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
-      - run: chmod +x gradlew
-      - run: ./gradlew check
+      # O gradlew ainda não existe no repositório. Até ele entrar, a CI usa o
+      # Gradle 8.10.2, a mesma versão do gradle-wrapper.properties.
+      # cache-provider basic: o cache padrão da v6 é proprietário e, em
+      # repositório privado, só está grátis como prévia; o basic é grátis.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 8.10.2
+          cache-provider: basic
+      - run: gradle check

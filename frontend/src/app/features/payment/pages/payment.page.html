@@ -1,0 +1,63 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/bookings"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Pagamento</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  @if (booking(); as b) {
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>Resumo</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        <div class="summary-row"><span>Servico</span><strong>{{ b.service }}</strong></div>
+        <div class="summary-row"><span>Profissional</span><strong>{{ b.provider.name }}</strong></div>
+        <div class="summary-row"><span>Data</span><strong>{{ b.scheduledDate }} {{ b.scheduledTime }}</strong></div>
+        <div class="summary-row total"><span>Total</span><strong>{{ b.estimatedPrice | currency:'BRL':'symbol':'1.0-0' }}</strong></div>
+      </ion-card-content>
+    </ion-card>
+
+    @if (qrCode()) {
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>QR Code PIX</ion-card-title>
+        </ion-card-header>
+        <ion-card-content class="qr-container">
+          <img [src]="qrCode()" alt="QR Code PIX" class="qr-image" />
+          <p>Escaneie o QR Code para pagar via PIX</p>
+        </ion-card-content>
+      </ion-card>
+    }
+
+    <h3 class="payment-title">Forma de pagamento</h3>
+    <ion-radio-group [(ngModel)]="selectedMethod" (ngModelChange)="selectedMethod = $event">
+      @for (m of paymentMethods; track m.id) {
+        <ion-item>
+          <ion-icon [name]="m.icon" slot="start"></ion-icon>
+          <ion-label>{{ m.label }}</ion-label>
+          <ion-radio [value]="m.id" slot="end"></ion-radio>
+        </ion-item>
+      }
+    </ion-radio-group>
+
+    @if (isPaid()) {
+      <div class="success">
+        <ion-icon name="checkmark-circle" color="success" style="font-size: 48px;"></ion-icon>
+        <h2>Pagamento confirmado!</h2>
+        <ion-button expand="block" (click)="router.navigate(['/bookings'])">Ver agendamentos</ion-button>
+      </div>
+    } @else {
+      <ion-button expand="block" [disabled]="paymentService.isProcessing()" (click)="onPay()" class="pay-btn">
+        @if (paymentService.isProcessing()) {
+          <ion-spinner name="crescent"></ion-spinner>
+        } @else {
+          Pagar {{ b.estimatedPrice | currency:'BRL':'symbol':'1.0-0' }}
+        }
+      </ion-button>
+    }
+  }
+</ion-content>

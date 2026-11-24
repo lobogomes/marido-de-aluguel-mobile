@@ -24,81 +24,7 @@ import { Provider, UrgencyLevel } from '../../../shared/models';
     IonSelect, IonSelectOption, IonSpinner, IonCard, IonCardContent,
     IonIcon, IonDatetime, IonModal, IonLabel,
   ],
-  template: `
-    <ion-header>
-      <ion-toolbar>
-        <ion-buttons slot="start">
-          <ion-back-button defaultHref="/search"></ion-back-button>
-        </ion-buttons>
-        <ion-title>Novo Agendamento</ion-title>
-      </ion-toolbar>
-    </ion-header>
-
-    <ion-content class="ion-padding">
-      @if (provider(); as p) {
-        <ion-card>
-          <ion-card-content>
-            <div class="provider-info">
-              <img [src]="p.avatar" [alt]="p.name" class="avatar" />
-              <div>
-                <strong>{{ p.name }}</strong>
-                <p>{{ p.address }}</p>
-              </div>
-            </div>
-          </ion-card-content>
-        </ion-card>
-      }
-
-      <form (ngSubmit)="onSubmit()">
-        <ion-item>
-          <ion-select label="Servico" [(ngModel)]="service" name="service" placeholder="Selecione o servico">
-            @for (s of providerServices(); track s) {
-              <ion-select-option [value]="s">{{ s }}</ion-select-option>
-            }
-          </ion-select>
-        </ion-item>
-
-        <ion-item>
-          <ion-select label="Urgencia" [(ngModel)]="urgency" name="urgency">
-            @for (opt of urgencyOptions; track opt.id) {
-              <ion-select-option [value]="opt.id">{{ opt.label }} - {{ opt.description }}</ion-select-option>
-            }
-          </ion-select>
-        </ion-item>
-
-        <ion-item>
-          <ion-input label="Data" labelPlacement="floating" type="date" [(ngModel)]="scheduledDate" name="date" required></ion-input>
-        </ion-item>
-
-        <ion-item>
-          <ion-input label="Horario" labelPlacement="floating" type="time" [(ngModel)]="scheduledTime" name="time" required></ion-input>
-        </ion-item>
-
-        <ion-item>
-          <ion-input label="Endereco" labelPlacement="floating" [(ngModel)]="address" name="address" required></ion-input>
-        </ion-item>
-
-        <ion-item>
-          <ion-textarea label="Descricao do problema" labelPlacement="floating" [(ngModel)]="description" name="description" rows="4"></ion-textarea>
-        </ion-item>
-
-        <ion-button expand="block" type="submit" [disabled]="isSubmitting()" class="submit-btn">
-          @if (isSubmitting()) {
-            <ion-spinner name="crescent"></ion-spinner>
-          } @else {
-            Confirmar Agendamento
-          }
-        </ion-button>
-      </form>
-    </ion-content>
-  `,
-  styles: [`
-    .provider-info { display: flex; gap: 12px; align-items: center; }
-    .avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-    .provider-info p { font-size: 13px; color: var(--app-text-secondary); margin: 2px 0 0; }
-    ion-item { margin-bottom: 12px; }
-    .submit-btn { margin-top: 24px; }
-  `],
+  templateUrl: './new-booking.page.html',
 })
 export class NewBookingPage implements OnInit {
   private router = inject(Router);
@@ -128,7 +54,7 @@ export class NewBookingPage implements OnInit {
         this.provider.set(p);
         this.providerServices.set(p.services);
       } catch {
-        // Provider load failed — form still usable
+        // Provider load failed
       }
     }
   }
@@ -136,7 +62,6 @@ export class NewBookingPage implements OnInit {
   async onSubmit() {
     const p = this.provider();
     if (!p) return;
-
     this.isSubmitting.set(true);
     try {
       const data: NewBookingData = {

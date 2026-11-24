@@ -1,0 +1,8 @@
+<div class="empty-state">
+  <ion-icon [name]="icon()" class="empty-icon"></ion-icon>
+  <h3>{{ title() }}</h3>
+  @if (message()) {
+    <p>{{ message() }}</p>
+  }
+  <ng-content></ng-content>
+</div>

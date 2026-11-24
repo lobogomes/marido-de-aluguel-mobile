@@ -23,60 +23,7 @@ import { ServiceCategory, Provider } from '../../../shared/models';
     IonSearchbar, IonIcon, IonButton,
     CategoryCardComponent, ProviderCardComponent, LoadingSpinnerComponent,
   ],
-  template: `
-    <ion-header>
-      <ion-toolbar>
-        <ion-title>
-          <span class="greeting">Ola, {{ authService.user()?.name?.split(' ')[0] ?? 'Visitante' }}</span>
-        </ion-title>
-        <ion-button slot="end" fill="clear" (click)="router.navigate(['/notifications'])">
-          <ion-icon name="notifications" slot="icon-only"></ion-icon>
-        </ion-button>
-      </ion-toolbar>
-    </ion-header>
-
-    <ion-content class="ion-padding">
-      <ion-searchbar
-        placeholder="O que voce precisa?"
-        (ionFocus)="router.navigate(['/search'])"
-        [debounce]="300"
-      ></ion-searchbar>
-
-      <section class="section">
-        <h3>Categorias</h3>
-        @if (isLoading()) {
-          <app-loading-spinner message="Carregando categorias..." />
-        } @else {
-          <div class="categories-grid">
-            @for (cat of categories(); track cat.id) {
-              <app-category-card [category]="cat" (cardClick)="onCategoryClick($event)" />
-            }
-          </div>
-        }
-      </section>
-
-      <section class="section">
-        <div class="section-header">
-          <h3>Destaques perto de voce</h3>
-          <ion-button fill="clear" size="small" (click)="router.navigate(['/search'])">Ver todos</ion-button>
-        </div>
-        @for (p of featuredProviders(); track p.id) {
-          <app-provider-card [provider]="p" (cardClick)="onProviderClick($event)" />
-        }
-      </section>
-    </ion-content>
-  `,
-  styles: [`
-    .greeting { font-size: 18px; font-weight: 600; }
-    .section { margin-top: 20px; }
-    .section h3 { font-size: 16px; font-weight: 600; margin-bottom: 12px; }
-    .section-header { display: flex; justify-content: space-between; align-items: center; }
-    .categories-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-    }
-  `],
+  templateUrl: './home.page.html',
 })
 export class HomePage implements OnInit {
   authService = inject(AuthService);

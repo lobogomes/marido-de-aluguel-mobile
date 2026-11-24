@@ -1,0 +1,8 @@
+<span class="star-rating">
+  @for (s of stars; track s.index) {
+    <ion-icon [name]="s.icon" [style.color]="'#F39C12'" [style.font-size]="size() + 'px'"></ion-icon>
+  }
+  @if (showCount()) {
+    <span class="rating-count">({{ count() }})</span>
+  }
+</span>

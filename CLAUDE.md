@@ -19,6 +19,11 @@ App mobile + web para agendamento de serviços domésticos. Produto comercial.
 - Arquivos Angular: `nome.page.ts`, `nome.component.ts`, `nome.service.ts`, `nome.pipe.ts`, `nome.directive.ts`, `nome.guard.ts`
 - Backend Kotlin: `NomeController.kt`, `NomeService.kt`, `NomeRepository.kt`, `Nome.kt` (entity)
 
+### Templates e Estilos
+- **Nunca** usar HTML inline (`template:`) nos arquivos `.ts` — sempre arquivo `.html` dedicado (`templateUrl:`)
+- **Nunca** usar CSS por componente (`styles:`) — usar CSS global (`src/global.scss`) sempre
+- Arquivos `.ts` contêm apenas lógica, imports e decorador com `templateUrl`
+
 ### Arquitetura Frontend — Feature-based
 ```
 frontend/src/app/

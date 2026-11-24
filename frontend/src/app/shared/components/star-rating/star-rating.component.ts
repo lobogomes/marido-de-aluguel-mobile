@@ -8,28 +8,7 @@ import { star, starHalf, starOutline } from 'ionicons/icons';
   selector: 'app-star-rating',
   standalone: true,
   imports: [CommonModule, IonIcon],
-  template: `
-    <span class="star-rating">
-      @for (s of stars; track s.index) {
-        <ion-icon [name]="s.icon" [style.color]="'#F39C12'" [style.font-size]="size() + 'px'"></ion-icon>
-      }
-      @if (showCount()) {
-        <span class="rating-count">({{ count() }})</span>
-      }
-    </span>
-  `,
-  styles: [`
-    .star-rating {
-      display: inline-flex;
-      align-items: center;
-      gap: 1px;
-    }
-    .rating-count {
-      margin-left: 4px;
-      font-size: 12px;
-      color: var(--app-text-secondary);
-    }
-  `],
+  templateUrl: './star-rating.component.html',
 })
 export class StarRatingComponent {
   rating = input.required<number>();

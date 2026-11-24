@@ -2,7 +2,7 @@ import { Component, input, output } from '@angular/core';
 import { CommonModule, CurrencyPipe } from '@angular/common';
 import {
   IonCard, IonCardContent, IonBadge, IonIcon, IonChip
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { checkmarkCircle, location, time } from 'ionicons/icons';
 import { Provider } from '../../models';

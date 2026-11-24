@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { IonSpinner } from '@ionic/angular/standalone';
+import { IonSpinner } from '@ionic/angular';
 
 @Component({
   selector: 'app-loading-spinner',

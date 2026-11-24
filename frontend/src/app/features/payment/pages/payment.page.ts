@@ -7,7 +7,7 @@ import {
   IonButtons, IonButton, IonCard, IonCardContent, IonCardHeader,
   IonCardTitle, IonIcon, IonSpinner, IonRadioGroup, IonRadio,
   IonItem, IonLabel
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { card, logoUsd, barcode, checkmarkCircle } from 'ionicons/icons';
 import { BookingService } from '../../booking/services/booking.service';

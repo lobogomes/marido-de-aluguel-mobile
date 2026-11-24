@@ -5,7 +5,7 @@ import {
   IonHeader, IonToolbar, IonTitle, IonContent, IonSearchbar,
   IonSegment, IonSegmentButton, IonLabel, IonIcon, IonButton,
   IonChip, IonBackButton, IonButtons
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { options, close } from 'ionicons/icons';
 import { ProviderCardComponent } from '../../../shared/components/provider-card/provider-card.component';

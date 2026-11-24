@@ -7,7 +7,7 @@ import {
   IonButtons, IonButton, IonItem, IonInput, IonTextarea,
   IonSelect, IonSelectOption, IonSpinner, IonCard, IonCardContent,
   IonIcon, IonDatetime, IonModal, IonLabel
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { calendar, time, warning } from 'ionicons/icons';
 import { BookingService, NewBookingData } from '../services/booking.service';

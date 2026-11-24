@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import {
   IonTabs, IonTabBar, IonTabButton, IonIcon, IonLabel
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { home, search, calendar, person } from 'ionicons/icons';
 

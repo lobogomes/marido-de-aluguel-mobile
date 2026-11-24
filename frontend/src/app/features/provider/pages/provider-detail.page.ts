@@ -5,7 +5,7 @@ import {
   IonHeader, IonToolbar, IonTitle, IonContent, IonBackButton,
   IonButtons, IonButton, IonIcon, IonBadge, IonChip, IonCard,
   IonCardContent, IonCardHeader, IonCardTitle
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { call, chatbubbles, checkmarkCircle, location, time, briefcase, star } from 'ionicons/icons';
 import { Provider } from '../../../shared/models';

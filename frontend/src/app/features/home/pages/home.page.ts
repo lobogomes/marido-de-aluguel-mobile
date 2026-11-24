@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import {
   IonHeader, IonToolbar, IonTitle, IonContent, IonSearchbar,
   IonIcon, IonButton
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { notifications } from 'ionicons/icons';
 import { AuthService } from '../../auth/services/auth.service';

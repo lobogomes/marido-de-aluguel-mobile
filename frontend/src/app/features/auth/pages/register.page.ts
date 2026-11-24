@@ -6,7 +6,7 @@ import {
   IonHeader, IonToolbar, IonTitle, IonContent, IonItem,
   IonInput, IonButton, IonSpinner, IonText, IonSelect,
   IonSelectOption, IonBackButton, IonButtons
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { AuthService } from '../services/auth.service';
 import { UserType } from '../../../shared/models';
 

@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   IonContent, IonItem, IonInput, IonButton, IonSpinner, IonText, IonIcon
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { logIn } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';

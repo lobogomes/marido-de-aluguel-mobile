@@ -2,43 +2,35 @@
 
 ## Contexto
 
-App mobile + web para agendamento de servicos domesticos. Produto comercial com Angular 22 + Ionic 9 + Spring Boot + Kotlin.
+App mobile para agendamento de servicos domesticos. Produto comercial com React Native + Expo SDK 58 + Spring Boot + Kotlin.
 
 ---
 
 ## Status por Fase
 
-### Fase 0 — Limpeza de codigo obsoleto ✅ CONCLUIDA
-- [x] T0.1 Remover AGENTS.md (referenciava Expo/React Native)
-- [x] T0.2 Remover codigo React/Expo da raiz (App.tsx, app.json, index.ts, package.json, package-lock.json, tsconfig.json, app/, src/, assets/)
-- [x] T0.3 Renomear .store.ts para .service.ts (AuthStore→AuthService, BookingStore→BookingService)
-- [x] Remover mock-providers.ts (nao mais referenciado)
-- [x] Limpar .gitignore (remover regras Expo/Metro)
+### Fase 0 — Migracao para React Native + Expo ✅ CONCLUIDA
+- [x] Migrar de Angular/Ionic para React Native + Expo Router
+- [x] Recriar todas as telas em React Native (auth, tabs, prestador, agendamento, pagamento)
+- [x] Criar services com Context + Provider pattern (AuthService, BookingService)
+- [x] Criar componentes reutilizaveis (StarRating, CategoryCard, ProviderCard, BookingCard)
+- [x] Configurar types centralizados, constantes e mock data
 
-### T1.0 — Shared Utils ✅ CONCLUIDA
-- [x] DateUtils (formatDateBR, formatTimeBR, isToday, isPast, getRelativeTime, toISO)
-- [x] StringUtils (capitalize, truncate, toSlug, formatPhone, formatCPF, formatCEP, onlyDigits)
-- [x] FormUtils (cpfValidator, phoneValidator, cepValidator, matchFields, getErrorMessage)
-- [x] Directives: mask (phone/CPF/CEP), autofocus, debounce-click
-- [x] Componentes: empty-state, loading-spinner, confirm-dialog
-
-### Fase 1 — Integracao Frontend ↔ Backend ✅ CONCLUIDA
-- [x] T1.1 AuthService integrado com API real (login, register, refresh token)
-- [x] T1.2 ProviderService criado (GET /api/providers, GET /api/providers/:id, reviews)
-- [x] T1.3 BookingService integrado com API real (CRUD + status)
-- [x] T1.4 CategoryService criado (GET /api/categories)
-- [x] T1.5 SearchPage atualizada (busca server-side com filtros)
-- [x] T2.2 PaymentService criado no frontend (POST /api/payments, GET status, QR Code)
-- [x] Todas as pages atualizadas para usar services reais
-- [ ] T1.6 Migrar forms para Signal Forms (pendente)
+### Fase 1 — Integracao Frontend <-> Backend ⬜ PENDENTE
+- [ ] T1.0 Criar utilitarios shared (formatadores, helpers HTTP, API client)
+- [ ] T1.1 Integrar AuthService com API real (login, register, token JWT, AsyncStorage)
+- [ ] T1.2 Criar ProviderService (Context + Provider) com chamadas API
+- [ ] T1.3 Integrar BookingService com API real (CRUD + status)
+- [ ] T1.4 Criar CategoryService com chamada API
+- [ ] T1.5 Integrar tela Buscar com ProviderService (server-side search)
 
 ### Fase 2 — Pagamento e Notificacoes ⬜ PENDENTE
 - [ ] T2.1 Integrar Mercado Pago no backend (PaymentService.kt)
-- [ ] T2.3 Integrar Firebase Cloud Messaging (backend + frontend Capacitor plugin)
+- [ ] T2.2 Criar PaymentService no frontend
+- [ ] T2.3 Integrar Firebase Cloud Messaging (backend + expo-notifications)
 - [ ] T2.4 Integrar Spring Mail com templates Thymeleaf
 
 ### Fase 3 — Funcionalidades Complementares ⬜ PENDENTE
-- [ ] T3.1 Tela de Editar Perfil (upload avatar, editar dados)
+- [ ] T3.1 Tela de Editar Perfil (upload avatar via expo-image-picker + Firebase Storage)
 - [ ] T3.2 Tela de Notificacoes (listar, marcar como lida)
 - [ ] T3.3 Tela de Configuracoes (preferencias, alterar senha, excluir conta)
 - [ ] T3.4 Tela de Ajuda e Suporte (FAQ, contato)
@@ -47,13 +39,13 @@ App mobile + web para agendamento de servicos domesticos. Produto comercial com 
 ### Fase 4 — Qualidade e Testes ⬜ PENDENTE
 - [ ] T4.1 Testes unitarios frontend (Vitest, >80% cobertura services)
 - [ ] T4.2 Testes unitarios backend (JUnit 5 + MockK, >80% cobertura)
-- [ ] T4.3 Testes E2E (Cypress ou Playwright)
-- [ ] T4.4 Prettier + Husky + lint-staged
+- [ ] T4.3 Testes E2E (Detox ou Maestro para mobile)
+- [ ] T4.4 Linting + pre-commit hooks
 
 ### Fase 5 — DevOps e Deploy ⬜ PENDENTE
 - [ ] T5.1 GitHub Actions — CI (lint, testes, build)
 - [ ] T5.2 GitHub Actions — CD (deploy automatico)
-- [ ] T5.3 Build mobile (Capacitor Android + iOS)
+- [ ] T5.3 Build mobile (EAS Build — Android + iOS)
 - [ ] T5.4 Monitoramento (Sentry + Firebase Analytics)
 - [ ] T5.5 Configurar Git Flow e branch protection
 
@@ -74,10 +66,10 @@ App mobile + web para agendamento de servicos domesticos. Produto comercial com 
 ## Custos de Infra (estimativa mensal)
 
 ### MVP: ~$10-50/mes
-- Railway ~$5-15, Vercel $0-20, Firebase $0-10, Sentry $0, GitHub $0, Dominio ~$3/mes
+- Railway ~$5-15, Firebase $0-10, Sentry $0, GitHub $0, Dominio ~$3/mes
 
 ### Escala: ~$120-250/mes
-- AWS ECS ~$30-100, RDS ~$15-30, ElastiCache ~$12-25, Vercel $20/membro, Firebase ~$10-50, Sentry $26
+- AWS ECS ~$30-100, RDS ~$15-30, ElastiCache ~$12-25, Firebase ~$10-50, Sentry $26
 
 ### Taxas fixas
 - Google Play: $25 (unica)
@@ -91,7 +83,7 @@ App mobile + web para agendamento de servicos domesticos. Produto comercial com 
 1. **Fase 1:** Login real funciona, buscar prestadores retorna do banco, booking persiste no PostgreSQL
 2. **Fase 2:** PIX gera QR real, push chega no dispositivo, email enviado
 3. **Fase 3:** Perfil editavel com upload de foto, notificacoes listadas, review funciona
-4. **Fase 4:** `ng test` >80% cobertura, `ng lint` limpo, E2E verde
+4. **Fase 4:** Testes >80% cobertura, lint limpo, E2E verde
 5. **Fase 5:** Push na develop dispara CI, merge na main faz deploy, app roda Android/iOS
 6. **Fase 6:** App aprovado Google Play e App Store
 7. **Fase 7:** Docs completos, Swagger acessivel

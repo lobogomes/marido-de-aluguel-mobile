@@ -2,88 +2,57 @@
 
 ## Visao Geral
 
-App mobile + web para agendamento de servicos domesticos. Frontend Angular/Ionic com backend Spring Boot/Kotlin.
+App mobile para agendamento de servicos domesticos. Frontend React Native + Expo com backend Spring Boot/Kotlin.
 
 ---
 
-## Frontend — Feature-based Architecture (Angular 22)
+## Frontend — React Native + Expo SDK 58
 
 ```
-frontend/src/app/
-  core/                            # Singleton services, guards, interceptors (carregados 1x)
-    services/
-      api-base.service.ts          # Base HTTP com apiUrl
-    interceptors/
-      auth.interceptor.ts          # Adiciona JWT no header Authorization
-      error.interceptor.ts         # Trata 401, faz logout e redireciona
-    guards/
-      auth.guard.ts                # Protege rotas autenticadas
-  shared/                          # Reutilizavel entre features
-    components/
-      star-rating/                 # Componente de estrelas
-      provider-card/               # Card de prestador
-      booking-card/                # Card de agendamento
-      category-card/               # Card de categoria
-      empty-state/                 # Estado vazio reutilizavel
-      loading-spinner/             # Spinner padronizado
-      confirm-dialog/              # Dialog de confirmacao
-    pipes/
-      currency-brl.pipe.ts         # Formata moeda BRL
-      relative-time.pipe.ts        # "Hoje", "Ontem", "3 dias atras"
-    models/
-      index.ts                     # Interfaces TypeScript (User, Provider, Booking, etc.)
-    constants/
-      categories.ts                # SERVICE_CATEGORIES + URGENCY_OPTIONS
-      colors.ts                    # Design system colors
-    utils/
-      date.utils.ts                # formatDateBR, isToday, isPast, getRelativeTime, toISO
-      string.utils.ts              # capitalize, truncate, toSlug, formatPhone, formatCPF, formatCEP
-      form.utils.ts                # cpfValidator, phoneValidator, cepValidator, matchFields, getErrorMessage
-    directives/
-      mask.directive.ts            # Mascara de input (phone, CPF, CEP)
-      autofocus.directive.ts       # Auto-focus em inputs
-      debounce-click.directive.ts  # Prevenir double-click
-  features/                        # Cada feature e auto-contida
-    auth/
-      pages/login.page.ts, register.page.ts
-      services/auth.service.ts     # Login, register, refresh token (API real)
-      auth.routes.ts
-    home/
-      pages/home.page.ts           # Categorias + destaques
-      services/category.service.ts # GET /api/categories
-      home.routes.ts
-    search/
-      pages/search.page.ts         # Busca server-side com filtros
-      search.routes.ts
-    provider/
-      pages/provider-detail.page.ts
-      services/provider.service.ts # GET /api/providers, GET /api/providers/:id
-      provider.routes.ts
-    booking/
-      pages/new-booking.page.ts, booking-list.page.ts
-      services/booking.service.ts  # CRUD bookings (API real)
-      booking.routes.ts
-    payment/
-      pages/payment.page.ts        # Pagamento com QR Code PIX
-      services/payment.service.ts  # POST /api/payments
-      payment.routes.ts
-    profile/
-      pages/profile.page.ts        # Menu com editar, notificacoes, configuracoes, ajuda
-      profile.routes.ts
-    tabs/
-      tabs.page.ts                 # Tab navigation shell
-      tabs.routes.ts
+frontend/
+  app/                              # Expo Router (file-based routing)
+    _layout.tsx                     # Root layout (providers, fonts)
+    index.tsx                       # Entry redirect
+    (auth)/
+      _layout.tsx                   # Auth layout (stack)
+      login.tsx                     # Login screen
+      register.tsx                  # Register screen
+    (tabs)/
+      _layout.tsx                   # Tab navigator (Home, Buscar, Agendamentos, Perfil)
+      index.tsx                     # Home tab (categorias + destaques)
+      buscar.tsx                    # Search tab (busca com filtros)
+      agendamentos.tsx              # Bookings tab (lista de agendamentos)
+      perfil.tsx                    # Profile tab (menu com opcoes)
+    prestador/
+      [id].tsx                      # Provider detail screen
+    agendamento/
+      novo.tsx                      # New booking screen
+    pagamento/
+      [id].tsx                      # Payment screen (QR Code PIX)
+  src/
+    components/                     # Componentes reutilizaveis
+      StarRating.tsx                # Componente de estrelas
+      CategoryCard.tsx              # Card de categoria
+      ProviderCard.tsx              # Card de prestador
+      BookingCard.tsx               # Card de agendamento
+    constants/                      # Constantes e dados mock
+      colors.ts                     # Design system colors
+      categories.ts                 # SERVICE_CATEGORIES + URGENCY_OPTIONS
+      mock-providers.ts             # MOCK — a remover na integracao com API
+    services/                       # Context + Provider pattern
+      AuthService.tsx               # MOCK — login, register, token
+      BookingService.tsx            # MOCK — CRUD bookings
+    types/
+      index.ts                      # Interfaces TypeScript (User, Provider, Booking, etc.)
 ```
 
 ### Regras da Arquitetura
-- Features **nunca importam** de outras features diretamente
-- Comunicacao entre features via `shared/` ou `core/` services
-- Lazy loading em todas as rotas (`loadComponent`/`loadChildren`)
-- State management via **Angular Signals** em services
-- Standalone components (sem NgModules)
-- DI via `inject()`, nao constructor injection
-- Signal Forms (nao Reactive Forms)
+- State management via **React Context + Provider** pattern
+- Hooks de acesso: `useAuthService()`, `useBookingService()` (nunca `useAuth`, `useBooking`)
 - Nomenclatura: sempre "Service" (nunca "Store")
+- Types centralizados em `src/types/`
+- Componentes reutilizaveis em `src/components/`
+- Logica compartilhada em services ou utils
 
 ---
 
@@ -141,11 +110,11 @@ backend/src/main/kotlin/com/maridodealuguel/
 ```
 
 ### Regras da Arquitetura
-- **Controller** → recebe requests, valida DTOs, delega para Service
-- **Service** → logica de negocio, transacoes, autorizacao
-- **Repository** → Spring Data JPA
-- **Model** → entidade JPA com validacao
-- **DTOs** → nunca expor entidades diretamente
+- **Controller** -> recebe requests, valida DTOs, delega para Service
+- **Service** -> logica de negocio, transacoes, autorizacao
+- **Repository** -> Spring Data JPA
+- **Model** -> entidade JPA com validacao
+- **DTOs** -> nunca expor entidades diretamente
 - Exception handling centralizado no `GlobalExceptionHandler`
 
 ---
@@ -157,7 +126,6 @@ backend/src/main/kotlin/com/maridodealuguel/
 - Rotas protegidas: todas as demais
 - Password: BCrypt
 - CORS: localhost (dev) + *.maridodealuguel.com.br (prod)
-- Frontend: `AuthInterceptor` adiciona token, `ErrorInterceptor` trata 401
 
 ---
 
@@ -173,5 +141,5 @@ backend/src/main/kotlin/com/maridodealuguel/
 
 | Ambiente | Backend | Frontend |
 |----------|---------|----------|
-| Dev | http://localhost:8080/api | http://localhost:4200 |
-| Prod | https://api.maridodealuguel.com.br/api | Vercel |
+| Dev | http://localhost:8080/api | Expo dev server (localhost:8081) |
+| Prod | https://api.maridodealuguel.com.br/api | EAS Build (mobile nativo) |

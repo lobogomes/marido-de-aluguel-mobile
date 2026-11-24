@@ -1,6 +1,6 @@
 # Marido de Aluguel — Guia de Desenvolvimento
 
-App mobile para agendamento de serviços domésticos. Produto comercial.
+App mobile + web para agendamento de serviços domésticos. Produto comercial.
 
 ## Stack
 

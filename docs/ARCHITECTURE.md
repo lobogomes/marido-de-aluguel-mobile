@@ -2,7 +2,7 @@
 
 ## Visao Geral
 
-App mobile para agendamento de servicos domesticos. Frontend React Native + Expo com backend Spring Boot/Kotlin.
+App mobile + web para agendamento de servicos domesticos. Frontend React Native + Expo com backend Spring Boot/Kotlin.
 
 ---
 
@@ -142,4 +142,4 @@ backend/src/main/kotlin/com/maridodealuguel/
 | Ambiente | Backend | Frontend |
 |----------|---------|----------|
 | Dev | http://localhost:8080/api | Expo dev server (localhost:8081) |
-| Prod | https://api.maridodealuguel.com.br/api | EAS Build (mobile nativo) |
+| Prod | https://api.maridodealuguel.com.br/api | EAS Build (mobile) + Web deploy |

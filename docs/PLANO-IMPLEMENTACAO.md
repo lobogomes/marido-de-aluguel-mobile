@@ -2,7 +2,7 @@
 
 ## Contexto
 
-App mobile para agendamento de servicos domesticos. Produto comercial com React Native + Expo SDK 58 + Spring Boot + Kotlin.
+App mobile + web para agendamento de servicos domesticos. Produto comercial com React Native + Expo SDK 58 + Spring Boot + Kotlin.
 
 ---
 
@@ -35,6 +35,7 @@ App mobile para agendamento de servicos domesticos. Produto comercial com React 
 - [ ] T3.3 Tela de Configuracoes (preferencias, alterar senha, excluir conta)
 - [ ] T3.4 Tela de Ajuda e Suporte (FAQ, contato)
 - [ ] T3.5 Sistema de Reviews no frontend
+- [ ] T3.6 Refinar estilos para web e mobile (responsividade, layout adaptativo, Platform-specific styles)
 
 ### Fase 4 — Qualidade e Testes ⬜ PENDENTE
 - [ ] T4.1 Testes unitarios frontend (Vitest, >80% cobertura services)
@@ -45,7 +46,7 @@ App mobile para agendamento de servicos domesticos. Produto comercial com React 
 ### Fase 5 — DevOps e Deploy ⬜ PENDENTE
 - [ ] T5.1 GitHub Actions — CI (lint, testes, build)
 - [ ] T5.2 GitHub Actions — CD (deploy automatico)
-- [ ] T5.3 Build mobile (EAS Build — Android + iOS)
+- [ ] T5.3 Build mobile (EAS Build — Android + iOS) + deploy web
 - [ ] T5.4 Monitoramento (Sentry + Firebase Analytics)
 - [ ] T5.5 Configurar Git Flow e branch protection
 

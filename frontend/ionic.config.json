@@ -1,0 +1,7 @@
+{
+  "name": "marido-de-aluguel",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "angular"
+}

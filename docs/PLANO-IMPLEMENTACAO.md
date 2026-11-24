@@ -25,6 +25,7 @@ Toda tarefa deve incluir testes unitarios antes de ser marcada como concluida. N
 - [ ] T1.3 Integrar BookingService com API real (CRUD + status)
 - [ ] T1.4 Criar CategoryService com chamada API
 - [ ] T1.5 Integrar tela Buscar com ProviderService (server-side search)
+- [ ] T1.6 Definir fluxos por perfil (cliente vs prestador): navegacao, telas e permissoes distintas
 
 ### Fase 2 — Pagamento e Notificacoes ⬜ PENDENTE
 - [ ] T2.1 Integrar Mercado Pago no backend (PaymentService.kt)
@@ -36,6 +37,8 @@ Toda tarefa deve incluir testes unitarios antes de ser marcada como concluida. N
 - [ ] T3.1 Tela de Editar Perfil (upload avatar via expo-image-picker + Firebase Storage)
 - [ ] T3.2 Tela de Notificacoes (listar, marcar como lida)
 - [ ] T3.3 Tela de Configuracoes (preferencias, alterar senha, excluir conta)
+- [ ] T3.7 Dashboard do prestador (agendamentos recebidos, aceitar/recusar, disponibilidade, ganhos)
+- [ ] T3.8 Fluxo do cliente (solicitar servico, acompanhar status, avaliar prestador)
 - [ ] T3.4 Tela de Ajuda e Suporte (FAQ, contato)
 - [ ] T3.5 Sistema de Reviews no frontend
 - [ ] T3.6 Refinar estilos para web e mobile (responsividade, layout adaptativo, Platform-specific styles)

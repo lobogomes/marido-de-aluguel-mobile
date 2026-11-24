@@ -9,7 +9,7 @@ App mobile + web para agendamento de serviços domésticos. Produto comercial.
 - **Pagamento:** Mercado Pago
 - **Storage:** Firebase Storage
 - **Push Notifications:** Firebase Cloud Messaging (FCM)
-- **Testes:** Vitest (front), JUnit 5 + MockK (back)
+- **Testes:** Jest + jest-expo (front), JUnit 5 + MockK (back)
 - **Infra:** Docker Compose, GitHub Actions, Git Flow
 
 ## Regras Obrigatórias
@@ -58,7 +58,7 @@ frontend/
 ### Testes Unitários
 - A cada feature ou tarefa concluída, implementar os testes unitários correspondentes antes de seguir para a próxima
 - Não acumular testes para uma fase separada — testes fazem parte da entrega da tarefa
-- Frontend: Vitest | Backend: JUnit 5 + MockK
+- Frontend: Jest + jest-expo, testes em `__tests__/` ao lado do código (nunca dentro de `app/`, que o Expo Router lê como rota) | Backend: JUnit 5 + MockK
 
 ### Evitar Duplicação
 - Componentes visuais reutilizáveis em `src/components/`
@@ -82,6 +82,8 @@ npm start          # expo start
 npm run android    # expo start --android
 npm run ios        # expo start --ios
 npm run web        # expo start --web
+npm run typecheck  # tsc --noEmit
+npm test           # jest
 
 # Backend
 cd backend

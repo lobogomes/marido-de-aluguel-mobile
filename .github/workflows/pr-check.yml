@@ -19,8 +19,12 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm run lint
-      - run: npx ng build --configuration=ci
+      # Gera o expo-env.d.ts e os tipos das rotas (typedRoutes). Na máquina de
+      # quem desenvolve, o expo start cria esses arquivos, e o git os ignora.
+      - name: Gerar os tipos do Expo
+        run: npx expo customize tsconfig.json
+      - run: npm run typecheck
+      - run: npm test -- --ci
 
   backend:
     name: Backend Check

@@ -15,6 +15,9 @@ App mobile + web para agendamento de servicos domesticos. Produto comercial com 
 - [x] Criar componentes reutilizaveis (StarRating, CategoryCard, ProviderCard, BookingCard)
 - [x] Configurar types centralizados, constantes e mock data
 
+### Regra: Testes a cada tarefa
+Toda tarefa deve incluir testes unitarios antes de ser marcada como concluida. Nao acumular testes para uma fase separada.
+
 ### Fase 1 — Integracao Frontend <-> Backend ⬜ PENDENTE
 - [ ] T1.0 Criar utilitarios shared (formatadores, helpers HTTP, API client)
 - [ ] T1.1 Integrar AuthService com API real (login, register, token JWT, AsyncStorage)
@@ -38,8 +41,8 @@ App mobile + web para agendamento de servicos domesticos. Produto comercial com 
 - [ ] T3.6 Refinar estilos para web e mobile (responsividade, layout adaptativo, Platform-specific styles)
 
 ### Fase 4 — Qualidade e Testes ⬜ PENDENTE
-- [ ] T4.1 Testes unitarios frontend (Vitest, >80% cobertura services)
-- [ ] T4.2 Testes unitarios backend (JUnit 5 + MockK, >80% cobertura)
+- [ ] T4.1 Revisar cobertura de testes unitarios frontend (Vitest, >80% cobertura services)
+- [ ] T4.2 Revisar cobertura de testes unitarios backend (JUnit 5 + MockK, >80% cobertura)
 - [ ] T4.3 Testes E2E (Detox ou Maestro para mobile)
 - [ ] T4.4 Linting + pre-commit hooks
 

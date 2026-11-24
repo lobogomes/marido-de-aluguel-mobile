@@ -55,6 +55,11 @@ frontend/
 - **I** — Interfaces pequenas e específicas
 - **D** — Depender de abstrações (React Context / Spring IoC)
 
+### Testes Unitários
+- A cada feature ou tarefa concluída, implementar os testes unitários correspondentes antes de seguir para a próxima
+- Não acumular testes para uma fase separada — testes fazem parte da entrega da tarefa
+- Frontend: Vitest | Backend: JUnit 5 + MockK
+
 ### Evitar Duplicação
 - Componentes visuais reutilizáveis em `src/components/`
 - Lógica compartilhada em services ou utils

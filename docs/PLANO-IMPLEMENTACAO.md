@@ -15,8 +15,8 @@ App mobile + web para agendamento de servicos domesticos. Produto comercial com 
 - [x] Criar componentes reutilizaveis (StarRating, CategoryCard, ProviderCard, BookingCard)
 - [x] Configurar types centralizados, constantes e mock data
 
-### Regra: Testes a cada tarefa
-Toda tarefa deve incluir testes unitarios antes de ser marcada como concluida. Nao acumular testes para uma fase separada.
+### Regra: Testes a cada fase concluída
+Toda fase deve incluir testes unitarios antes de ser marcada como concluida. Nao acumular testes de uma fase para a próxima.
 
 ### Fase 1 — Integracao Frontend <-> Backend ⬜ PENDENTE
 Autenticacao e autorizacao via **OAuth2.0** (decisao 2026-11-26): Spring Authorization Server embutido no backend (MVP), `authorization_code` + PKCE. Ver `docs/REQUISITOS.md` secao 3.1. Branch: `feat/oauth2`.

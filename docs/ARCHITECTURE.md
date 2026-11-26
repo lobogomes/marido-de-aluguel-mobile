@@ -56,7 +56,7 @@ frontend/
 
 ---
 
-## Backend — MVC Architecture (Spring Boot 3.4.1 + Kotlin)
+## Backend — MVC Architecture (Spring Boot 4.2 + Kotlin 2.4)
 
 ```
 backend/src/main/kotlin/com/maridodealuguel/
@@ -131,9 +131,9 @@ backend/src/main/kotlin/com/maridodealuguel/
 
 ## Banco de Dados
 
-- PostgreSQL 16 via Docker
+- PostgreSQL 19 via Docker
 - Flyway migrations: V1 (schema com indices geo) + V2 (seed 12 categorias)
-- Redis 7 via Docker (cache)
+- Redis 8 via Docker (cache)
 
 ---
 

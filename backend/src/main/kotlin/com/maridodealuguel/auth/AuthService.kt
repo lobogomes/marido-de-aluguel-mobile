@@ -25,7 +25,7 @@ class AuthService(
             name = request.name,
             email = request.email,
             phone = request.phone,
-            passwordHash = passwordEncoder.encode(request.password),
+            passwordHash = checkNotNull(passwordEncoder.encode(request.password)),
             type = request.type
         )
 

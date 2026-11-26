@@ -5,7 +5,7 @@ App mobile + web para agendamento de serviços domésticos. Produto comercial.
 ## Stack
 
 - **Frontend:** React Native 0.88 + Expo SDK 58 + Expo Router + TypeScript
-- **Backend:** Spring Boot 3.4.1 + Kotlin + PostgreSQL 16 + Redis 7
+- **Backend:** Spring Boot 4.2 + Kotlin 2.4 (JDK 25) + PostgreSQL 19 + Redis 8
 - **Pagamento:** Mercado Pago
 - **Storage:** Firebase Storage
 - **Push Notifications:** Firebase Cloud Messaging (FCM)
@@ -126,5 +126,5 @@ Os services abaixo usam dados mock e precisam ser integrados com a API real:
 ## Ambientes
 - Dev: `http://localhost:8080/api` (backend) + Expo dev server (frontend)
 - Prod: `https://api.maridodealuguel.com.br/api`
-- DB: PostgreSQL 16 via Docker (`docker-compose up -d`)
-- Cache: Redis 7 via Docker
+- DB: PostgreSQL 19 via Docker (`docker-compose up -d`)
+- Cache: Redis 8 via Docker

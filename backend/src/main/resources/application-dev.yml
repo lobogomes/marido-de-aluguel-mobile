@@ -1,4 +1,8 @@
 spring:
+  # Mesmas credenciais do docker-compose.yml
+  datasource:
+    username: ${DB_USERNAME:marido}
+    password: ${DB_PASSWORD:marido_dev_2024}
   jpa:
     show-sql: true
     hibernate:

@@ -1,6 +1,8 @@
 package com.maridodealuguel.user
 
 import jakarta.persistence.*
+import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.type.SqlTypes
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -12,7 +14,6 @@ enum class UserType {
 @Table(name = "users")
 class User(
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
     @Column(columnDefinition = "uuid", updatable = false)
     val id: UUID = UUID.randomUUID(),
 
@@ -29,7 +30,8 @@ class User(
     var passwordHash: String,
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "user_type")
     val type: UserType,
 
     @Column(name = "avatar_url", length = 500)

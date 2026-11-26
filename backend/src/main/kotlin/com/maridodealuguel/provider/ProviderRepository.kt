@@ -21,16 +21,37 @@ interface ProviderRepository : JpaRepository<Provider, UUID> {
             SELECT ps FROM ProviderServiceEntity ps
             WHERE ps.provider = p AND ps.category.id = :categoryId
         ))
+    """,
+    countQuery = """
+        SELECT COUNT(p) FROM Provider p
+        WHERE p.available = true
+        AND (:categoryId IS NULL OR EXISTS (
+            SELECT ps FROM ProviderServiceEntity ps
+            WHERE ps.provider = p AND ps.category.id = :categoryId
+        ))
+    """)
+    fun findAvailableProviders(
+        @Param("categoryId") categoryId: Int?,
+        pageable: Pageable
+    ): Page<Provider>
+
+    // Coordenadas não-nulas: o Hibernate 7 envia Double nulo como bytea,
+    // que o PostgreSQL não aceita em radians(). Sem localização, use findAvailableProviders.
+    @Query("""
+        SELECT p FROM Provider p
+        JOIN FETCH p.user u
+        WHERE p.available = true
+        AND (:categoryId IS NULL OR EXISTS (
+            SELECT ps FROM ProviderServiceEntity ps
+            WHERE ps.provider = p AND ps.category.id = :categoryId
+        ))
         AND (
-            :latitude IS NULL OR :longitude IS NULL OR :radiusKm IS NULL
-            OR (
-                6371 * acos(
-                    cos(radians(:latitude)) * cos(radians(p.latitude))
-                    * cos(radians(p.longitude) - radians(:longitude))
-                    + sin(radians(:latitude)) * sin(radians(p.latitude))
-                )
-            ) <= :radiusKm
-        )
+            6371 * acos(
+                cos(radians(:latitude)) * cos(radians(p.latitude))
+                * cos(radians(p.longitude) - radians(:longitude))
+                + sin(radians(:latitude)) * sin(radians(p.latitude))
+            )
+        ) <= :radiusKm
     """,
     countQuery = """
         SELECT COUNT(p) FROM Provider p
@@ -40,20 +61,17 @@ interface ProviderRepository : JpaRepository<Provider, UUID> {
             WHERE ps.provider = p AND ps.category.id = :categoryId
         ))
         AND (
-            :latitude IS NULL OR :longitude IS NULL OR :radiusKm IS NULL
-            OR (
-                6371 * acos(
-                    cos(radians(:latitude)) * cos(radians(p.latitude))
-                    * cos(radians(p.longitude) - radians(:longitude))
-                    + sin(radians(:latitude)) * sin(radians(p.latitude))
-                )
-            ) <= :radiusKm
-        )
+            6371 * acos(
+                cos(radians(:latitude)) * cos(radians(p.latitude))
+                * cos(radians(p.longitude) - radians(:longitude))
+                + sin(radians(:latitude)) * sin(radians(p.latitude))
+            )
+        ) <= :radiusKm
     """)
     fun findNearbyProviders(
-        @Param("latitude") latitude: Double?,
-        @Param("longitude") longitude: Double?,
-        @Param("radiusKm") radiusKm: Double?,
+        @Param("latitude") latitude: Double,
+        @Param("longitude") longitude: Double,
+        @Param("radiusKm") radiusKm: Double,
         @Param("categoryId") categoryId: Int?,
         pageable: Pageable
     ): Page<Provider>

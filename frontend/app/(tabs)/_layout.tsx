@@ -1,9 +1,15 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
 import { Platform } from 'react-native';
+import { useAuthService } from '../../src/services/AuthService';
 
 export default function TabsLayout() {
+  const { user, isLoading } = useAuthService();
+
+  // Sessão encerrada (logout ou renovação do token falhou): volta para o login.
+  if (!user && !isLoading) return <Redirect href="/(auth)/login" />;
+
   return (
     <Tabs
       screenOptions={{

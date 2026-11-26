@@ -1,34 +1,30 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  KeyboardAvoidingView, Platform, ScrollView, Alert, ActivityIndicator,
+  View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
 import { useAuthService } from '../../src/services/AuthService';
+import { AuthCancelledError } from '../../src/services/api/oauthClient';
 
 export default function LoginScreen() {
   const { login, isLoading } = useAuthService();
-  const [email, setEmail] = useState('amanda@email.com');
-  const [password, setPassword] = useState('123456');
-  const [showPassword, setShowPassword] = useState(false);
 
+  // Login OAuth2: abre o navegador do sistema na tela de login do servidor (a senha não passa pelo app).
   async function handleLogin() {
     try {
-      await login(email, password);
+      await login();
       router.replace('/(tabs)');
-    } catch {
-      Alert.alert('Erro', 'E-mail ou senha incorretos. Tente: amanda@email.com');
+    } catch (error) {
+      if (error instanceof AuthCancelledError) return;
+      Alert.alert('Erro', 'Não foi possível entrar. Verifique sua conexão e tente novamente.');
     }
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
           <View style={styles.logoBox}>
             <Ionicons name="construct" size={48} color={Colors.white} />
@@ -39,44 +35,7 @@ export default function LoginScreen() {
 
         <View style={styles.form}>
           <Text style={styles.title}>Bem-vindo de volta!</Text>
-          <Text style={styles.subtitle}>Acesse sua conta para continuar</Text>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>E-mail</Text>
-            <View style={styles.inputWrapper}>
-              <Ionicons name="mail-outline" size={20} color={Colors.textSecondary} style={styles.inputIcon} />
-              <TextInput
-                style={styles.input}
-                value={email}
-                onChangeText={setEmail}
-                placeholder="seu@email.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Senha</Text>
-            <View style={styles.inputWrapper}>
-              <Ionicons name="lock-closed-outline" size={20} color={Colors.textSecondary} style={styles.inputIcon} />
-              <TextInput
-                style={[styles.input, { flex: 1 }]}
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Sua senha"
-                secureTextEntry={!showPassword}
-              />
-              <TouchableOpacity onPress={() => setShowPassword(v => !v)} style={styles.eyeBtn}>
-                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={Colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <TouchableOpacity style={styles.forgotBtn}>
-            <Text style={styles.forgotText}>Esqueci minha senha</Text>
-          </TouchableOpacity>
+          <Text style={styles.subtitle}>Você entrará com e-mail e senha em uma página segura</Text>
 
           <TouchableOpacity
             style={[styles.btnPrimary, isLoading && styles.btnDisabled]}
@@ -104,13 +63,9 @@ export default function LoginScreen() {
           >
             <Text style={styles.btnSecondaryText}>Criar nova conta</Text>
           </TouchableOpacity>
-
-          <Text style={styles.hint}>
-            Demo: amanda@email.com / qualquer senha
-          </Text>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -161,34 +116,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginBottom: 28,
   },
-  inputGroup: {
-    marginBottom: 18,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-    marginBottom: 8,
-  },
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.card,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    paddingHorizontal: 14,
-    height: 52,
-  },
-  inputIcon: { marginRight: 10 },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    color: Colors.textPrimary,
-  },
-  eyeBtn: { padding: 4 },
-  forgotBtn: { alignSelf: 'flex-end', marginBottom: 24, marginTop: -6 },
-  forgotText: { fontSize: 13, color: Colors.primary, fontWeight: '600' },
   btnPrimary: {
     backgroundColor: Colors.primary,
     borderRadius: 14,
@@ -215,10 +142,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   btnSecondaryText: { color: Colors.primary, fontSize: 16, fontWeight: '700' },
-  hint: {
-    textAlign: 'center',
-    fontSize: 12,
-    color: Colors.textLight,
-    marginTop: 20,
-  },
 });

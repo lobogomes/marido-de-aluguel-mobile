@@ -42,10 +42,20 @@ spring:
             enable: true
 
 app:
-  jwt:
-    secret: ${JWT_SECRET:my-super-secret-key-that-should-be-changed-in-production-and-must-be-at-least-256-bits}
-    expiration-ms: ${JWT_EXPIRATION:86400000}
-    refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION:604800000}
+  # OAuth2 (Authorization Server embutido). Em produção: SPRING_PROFILES_ACTIVE=prod,
+  # AUTH_ISSUER com a URL pública e o par RSA em PEM nas variáveis AUTH_RSA_*.
+  auth:
+    issuer: ${AUTH_ISSUER:http://localhost:8080}
+    audience: marido-api
+    access-token-ttl: ${AUTH_ACCESS_TOKEN_TTL:PT15M}
+    refresh-token-ttl: ${AUTH_REFRESH_TOKEN_TTL:P7D}
+    client:
+      id: marido-app
+      redirect-uris:
+        - maridodealuguel://auth/callback
+    rsa:
+      private-key: ${AUTH_RSA_PRIVATE_KEY:}
+      public-key: ${AUTH_RSA_PUBLIC_KEY:}
 
   mercadopago:
     access-token: ${MP_ACCESS_TOKEN:TEST-0000000000000000-000000-00000000000000000000000000000000-000000000}

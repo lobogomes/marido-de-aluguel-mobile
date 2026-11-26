@@ -1,79 +1,59 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
-import { User, UserType } from '../types';
-
-type RegisterData = {
-  name: string;
-  email: string;
-  phone: string;
-  password: string;
-  type: UserType;
-  services?: string[];
-};
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { User } from '../types';
+import { setSessionExpiredHandler } from './api/apiClient';
+import { RegisterData } from './api/authApi';
+import { registerAndSignIn, restoreSession, signIn, signOut } from './authFlow';
 
 type AuthServiceType = {
   user: User | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /** Abre o login OAuth2 no navegador. Lança `AuthCancelledError` se o usuário desistir. */
+  login: () => Promise<void>;
+  /** Cria a conta e segue para o login OAuth2. Lança `ApiError` com `fieldErrors` se inválido. */
   register: (data: RegisterData) => Promise<void>;
   logout: () => void;
 };
-
-const MOCK_USERS: User[] = [
-  {
-    id: 'u1',
-    name: 'Amanda Gomes',
-    email: 'amanda@email.com',
-    phone: '(11) 98888-0001',
-    type: 'cliente',
-    address: 'Pinheiros, São Paulo - SP',
-    city: 'São Paulo',
-  },
-  {
-    id: 'u2',
-    name: 'Carlos Silva',
-    email: 'carlos@email.com',
-    phone: '(11) 99999-0001',
-    type: 'prestador',
-    address: 'Pinheiros, São Paulo - SP',
-    city: 'São Paulo',
-    rating: 4.9,
-    completedJobs: 312,
-    services: ['Instalação elétrica', 'Troca de tomadas'],
-  },
-];
 
 const AuthContext = createContext<AuthServiceType | null>(null);
 
 export function AuthServiceProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  // Começa carregando: primeiro tentamos restaurar a sessão salva.
+  const [isLoading, setIsLoading] = useState(true);
 
-  const login = useCallback(async (email: string, _password: string) => {
-    setIsLoading(true);
-    await new Promise(r => setTimeout(r, 1000));
-    const found = MOCK_USERS.find(u => u.email === email);
-    if (!found) throw new Error('Credenciais inválidas');
-    setUser(found);
-    setIsLoading(false);
-  }, []);
+  useEffect(() => {
+    let active = true;
+    restoreSession()
+      .then(restored => active && setUser(restored))
+      .finally(() => active && setIsLoading(false));
 
-  const register = useCallback(async (data: RegisterData) => {
-    setIsLoading(true);
-    await new Promise(r => setTimeout(r, 1200));
-    const newUser: User = {
-      id: `u${Date.now()}`,
-      name: data.name,
-      email: data.email,
-      phone: data.phone,
-      type: data.type,
-      services: data.services,
+    // Renovação falhou em alguma chamada: encerra a sessão.
+    setSessionExpiredHandler(() => setUser(null));
+    return () => {
+      active = false;
+      setSessionExpiredHandler(null);
     };
-    setUser(newUser);
-    setIsLoading(false);
   }, []);
+
+  const authenticate = useCallback(async (action: () => Promise<User>) => {
+    setIsLoading(true);
+    try {
+      setUser(await action());
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const login = useCallback(() => authenticate(signIn), [authenticate]);
+
+  const register = useCallback(
+    (data: RegisterData) => authenticate(() => registerAndSignIn(data)),
+    [authenticate],
+  );
 
   const logout = useCallback(() => {
     setUser(null);
+    void signOut();
   }, []);
 
   return (

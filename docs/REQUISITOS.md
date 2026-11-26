@@ -319,24 +319,28 @@ Legenda: **API** = endpoint já existe · **BACK** = precisa implementar no back
 | Chaves públicas | `GET /oauth2/jwks` (usado pelo Resource Server) |
 
 Requisitos de segurança:
-- [ ] BACK — client público do app (sem secret), PKCE obrigatório, redirect URI do app registrada; grant `password` proibido (remover `POST /auth/login`)
-- [ ] BACK — access token curto (5–15 min); refresh token com rotação e detecção de reuso
-- [ ] BACK — Resource Server valida assinatura, `iss`, `aud` e expiração; remover `JwtAuthFilter`/`JwtUtil`
-- [ ] BACK — claim `role` (`CLIENT`/`PROVIDER`) e scopes (ex.: `booking:write`); `@PreAuthorize` nos endpoints; acesso negado → `403`
-- [ ] BACK — segredos e chaves de assinatura fora do repositório; HTTPS em produção
-- [ ] FRONT — `expo-auth-session` com PKCE, abrindo o navegador do sistema (nunca formulário que envia a senha direto a um endpoint de token)
-- [ ] FRONT — tokens em `expo-secure-store`, nunca em `AsyncStorage`
+- [x] BACK — client público do app (sem secret), PKCE obrigatório, redirect URI do app registrada; grant `password` proibido (`POST /auth/login` removido)
+- [x] BACK — access token curto (15 min); refresh token com rotação (o token antigo é recusado)
+- [ ] BACK — detecção de reuso com revogação de toda a sessão (o Spring Authorization Server não traz pronto; hoje só recusa o token já usado)
+- [x] BACK — Resource Server valida assinatura, `iss`, `aud` e expiração; `JwtAuthFilter`/`JwtUtil` removidos
+- [x] BACK — claim `role` (`CLIENT`/`PROVIDER`) e scopes (ex.: `booking:write`); `@PreAuthorize` nos endpoints; acesso negado → `403`
+- [x] BACK — chaves de assinatura RSA fora do repositório (`AUTH_RSA_PRIVATE_KEY`/`AUTH_RSA_PUBLIC_KEY`; só dev/test geram chave efêmera)
+- [ ] INFRA — HTTPS em produção e `SPRING_PROFILES_ACTIVE=prod` + `AUTH_ISSUER` com a URL pública
+- [x] FRONT — `expo-auth-session` com PKCE, abrindo o navegador do sistema (nunca formulário que envia a senha direto a um endpoint de token)
+- [x] FRONT — tokens em `expo-secure-store`, nunca em `AsyncStorage`
 
 Requisitos do app:
 
-- [ ] FRONT — trocar `MOCK_USERS` pelo fluxo OAuth2 acima; salvar os dois tokens
-- [ ] FRONT — ao abrir o app, ler o token salvo e chamar `/users/me`; válido → tabs, inválido → login
-- [ ] FRONT — logout apaga os tokens
-- [ ] FRONT — em resposta `401`, renovar com o refresh token uma vez; falhou → logout
-- [ ] FRONT — exibir `fieldErrors` nos campos do formulário de cadastro
-- [ ] FRONT — remover o texto "Tente: amanda@email.com" do login
+- [x] FRONT — trocar `MOCK_USERS` pelo fluxo OAuth2 acima; salvar os dois tokens
+- [x] FRONT — ao abrir o app, ler o token salvo e chamar `/users/me`; válido → tabs, inválido → login
+- [x] FRONT — logout apaga os tokens
+- [x] FRONT — em resposta `401`, renovar com o refresh token uma vez; falhou → logout
+- [x] FRONT — exibir `fieldErrors` nos campos do formulário de cadastro
+- [x] FRONT — remover o texto "Tente: amanda@email.com" do login
 
-**Aceite:** cadastro novo entra direto no app; fechar e reabrir mantém logado; senha errada mostra a mensagem da API.
+**Aceite:** cadastro novo entra direto no app; fechar e reabrir mantém logado; senha errada mostra o erro na tela de login do servidor.
+
+_Implementado em `feat/oauth2` com testes unitários. O aceite ponta a ponta (app + backend + Postgres) ainda precisa ser feito à mão: veja "Como testar o login" no README._
 
 ### 3.2 Busca de prestadores — Home, Buscar, `prestador/[id]`
 

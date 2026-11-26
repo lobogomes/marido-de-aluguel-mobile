@@ -56,7 +56,16 @@ No terminal do Expo:
 
 Para abrir direto em uma plataforma: `npm run web` ou `npm run android`.
 
-> O frontend ainda usa dados de exemplo e não chama o backend. As telas não mostram o que está no banco até a integração ser feita.
+> Apenas o login e o cadastro usam o backend (OAuth2). As demais telas ainda usam dados de exemplo.
+
+### Como testar o login (OAuth2)
+
+1. Suba o banco e o backend (passos 1 e 2). Crie `frontend/.env` a partir de `frontend/.env.example`; no emulador Android use `http://10.0.2.2:8080/api`.
+2. No app, toque em **Criar nova conta**, preencha e envie. Logo depois o navegador abre na tela de login do servidor: entre com o mesmo e-mail e senha.
+3. De volta ao app você já está logado. Feche e reabra: a sessão continua.
+4. O access token dura 15 minutos e é renovado sozinho com o refresh token (7 dias).
+
+No Expo Go o endereço de retorno muda com o IP da máquina: defina `AUTH_DEV_EXTRA_REDIRECT_URI` no backend com o valor que o app mostrar. Em produção, defina `SPRING_PROFILES_ACTIVE=prod`, `AUTH_ISSUER` (URL pública da API) e o par de chaves `AUTH_RSA_PRIVATE_KEY` / `AUTH_RSA_PUBLIC_KEY` (PEM).
 
 ### Para parar
 

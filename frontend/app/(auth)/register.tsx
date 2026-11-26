@@ -8,6 +8,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
 import { useAuthService } from '../../src/services/AuthService';
 import { UserType } from '../../src/types';
+import { ApiError } from '../../src/services/api/apiClient';
+import { AuthCancelledError } from '../../src/services/api/oauthClient';
 
 export default function RegisterScreen() {
   const { register, isLoading } = useAuthService();
@@ -16,17 +18,30 @@ export default function RegisterScreen() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [type, setType] = useState<UserType>('cliente');
+  // Erros por campo vindos da API (`fieldErrors`), chaveados pelo nome do campo.
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   async function handleRegister() {
     if (!name || !email || !phone || !password) {
       Alert.alert('Atenção', 'Preencha todos os campos.');
       return;
     }
+    setFieldErrors({});
     try {
       await register({ name, email, phone, password, type });
       router.replace('/(tabs)');
-    } catch {
-      Alert.alert('Erro', 'Não foi possível criar a conta.');
+    } catch (error) {
+      if (error instanceof AuthCancelledError) {
+        // A conta já foi criada; falta só entrar.
+        Alert.alert('Conta criada', 'Agora faça login para continuar.');
+        router.replace('/(auth)/login');
+      } else if (error instanceof ApiError && error.fieldErrors) {
+        setFieldErrors(error.fieldErrors);
+      } else if (error instanceof ApiError) {
+        Alert.alert('Erro', error.message);
+      } else {
+        Alert.alert('Erro', 'Não foi possível criar a conta.');
+      }
     }
   }
 
@@ -72,12 +87,12 @@ export default function RegisterScreen() {
           <Text style={styles.sectionTitle}>Dados pessoais</Text>
 
           {[
-            { label: 'Nome completo', value: name, setter: setName, icon: 'person-outline', placeholder: 'Seu nome' },
-            { label: 'E-mail', value: email, setter: setEmail, icon: 'mail-outline', placeholder: 'seu@email.com', keyboardType: 'email-address' },
-            { label: 'WhatsApp', value: phone, setter: setPhone, icon: 'call-outline', placeholder: '(11) 99999-0000', keyboardType: 'phone-pad' },
-            { label: 'Senha', value: password, setter: setPassword, icon: 'lock-closed-outline', placeholder: 'Crie uma senha', secure: true },
+            { key: 'name', label: 'Nome completo', value: name, setter: setName, icon: 'person-outline', placeholder: 'Seu nome' },
+            { key: 'email', label: 'E-mail', value: email, setter: setEmail, icon: 'mail-outline', placeholder: 'seu@email.com', keyboardType: 'email-address' },
+            { key: 'phone', label: 'WhatsApp', value: phone, setter: setPhone, icon: 'call-outline', placeholder: '(11) 99999-0000', keyboardType: 'phone-pad' },
+            { key: 'password', label: 'Senha', value: password, setter: setPassword, icon: 'lock-closed-outline', placeholder: 'Crie uma senha', secure: true },
           ].map((field) => (
-            <View key={field.label} style={styles.inputGroup}>
+            <View key={field.key} style={styles.inputGroup}>
               <Text style={styles.label}>{field.label}</Text>
               <View style={styles.inputWrapper}>
                 <Ionicons name={field.icon as any} size={20} color={Colors.textSecondary} style={styles.inputIcon} />
@@ -91,6 +106,7 @@ export default function RegisterScreen() {
                   autoCapitalize="none"
                 />
               </View>
+              {fieldErrors[field.key] && <Text style={styles.errorText}>{fieldErrors[field.key]}</Text>}
             </View>
           ))}
 
@@ -119,6 +135,7 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
+  errorText: { color: Colors.danger, fontSize: 12, marginTop: 6 },
   container: { flex: 1, backgroundColor: Colors.primary },
   scroll: { flexGrow: 1 },
   header: {

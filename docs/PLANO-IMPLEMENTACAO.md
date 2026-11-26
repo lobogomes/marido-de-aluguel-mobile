@@ -21,10 +21,10 @@ Toda fase deve incluir testes unitarios antes de ser marcada como concluida. Nao
 ### Fase 1 — Integracao Frontend <-> Backend ⬜ PENDENTE
 Autenticacao e autorizacao via **OAuth2.0** (decisao 2026-11-26): Spring Authorization Server embutido no backend (MVP), `authorization_code` + PKCE. Ver `docs/REQUISITOS.md` secao 3.1. Branch: `feat/oauth2`.
 - [ ] T1.0 Criar utilitarios shared (formatadores, helpers HTTP, API client)
-- [ ] T1.0a Backend: Spring Authorization Server (emite tokens; usuarios na tabela `User`, BCrypt) + Resource Server; remover `JwtAuthFilter`/`JwtUtil`
-- [ ] T1.0b Backend: autorizacao por roles `CLIENT`/`PROVIDER` (claim no token) + scopes, `@PreAuthorize` nos endpoints; testes JUnit 5 + MockK
-- [ ] T1.0c Backend: access token curto (5-15 min), refresh token com rotacao e deteccao de reuso; client publico do app (PKCE, sem secret) com redirect URI do app
-- [ ] T1.1 Integrar AuthService com API real via OAuth2 (`expo-auth-session` + PKCE, navegador do sistema, tokens em `expo-secure-store`)
+- [x] T1.0a Backend: Spring Authorization Server (emite tokens; usuarios na tabela `User`, BCrypt) + Resource Server; remover `JwtAuthFilter`/`JwtUtil`
+- [x] T1.0b Backend: autorizacao por roles `CLIENT`/`PROVIDER` (claim no token) + scopes, `@PreAuthorize` nos endpoints; testes JUnit 5 + MockK
+- [x] T1.0c Backend: access token curto (5-15 min), refresh token com rotacao (revogacao de toda a sessao em caso de reuso fica para depois); client publico do app (PKCE, sem secret) com redirect URI do app
+- [x] T1.1 Integrar AuthService com API real via OAuth2 (`expo-auth-session` + PKCE, navegador do sistema, tokens em `expo-secure-store`)
 - [ ] T1.2 Criar ProviderService (Context + Provider) com chamadas API
 - [ ] T1.3 Integrar BookingService com API real (CRUD + status)
 - [ ] T1.4 Criar CategoryService com chamada API

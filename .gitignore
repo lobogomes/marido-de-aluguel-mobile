@@ -56,3 +56,6 @@ logs/
 *.swp
 *.swo
 *~
+
+# Configuração local do MCP (IDE)
+.mcp.json

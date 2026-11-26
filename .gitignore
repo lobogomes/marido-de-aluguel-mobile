@@ -12,6 +12,9 @@ frontend/.angular/
 frontend/android/
 frontend/ios/
 
+# Expo
+frontend/.expo/
+
 # Spring Boot / Gradle
 .gradle/
 backend/build/

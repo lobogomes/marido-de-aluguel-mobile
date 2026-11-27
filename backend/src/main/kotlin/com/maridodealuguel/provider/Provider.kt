@@ -8,7 +8,6 @@ import java.util.UUID
 @Table(name = "providers")
 class Provider(
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
     @Column(columnDefinition = "uuid", updatable = false)
     val id: UUID = UUID.randomUUID(),
 

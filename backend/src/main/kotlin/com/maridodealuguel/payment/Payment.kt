@@ -2,6 +2,8 @@ package com.maridodealuguel.payment
 
 import com.maridodealuguel.booking.Booking
 import jakarta.persistence.*
+import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.type.SqlTypes
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
@@ -18,7 +20,6 @@ enum class PaymentStatus {
 @Table(name = "payments")
 class Payment(
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
     @Column(columnDefinition = "uuid", updatable = false)
     val id: UUID = UUID.randomUUID(),
 
@@ -27,11 +28,13 @@ class Payment(
     val booking: Booking,
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "payment_method")
     val method: PaymentMethod,
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "payment_status")
     var status: PaymentStatus = PaymentStatus.PENDING,
 
     @Column(nullable = false, precision = 10, scale = 2)

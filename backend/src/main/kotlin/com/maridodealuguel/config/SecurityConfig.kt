@@ -1,51 +1,85 @@
 package com.maridodealuguel.config
 
-import com.maridodealuguel.auth.JwtAuthFilter
+import com.maridodealuguel.auth.AudienceValidator
+import com.maridodealuguel.auth.AuthProperties
+import com.maridodealuguel.auth.RsaKeyProvider
+import com.maridodealuguel.auth.jwtAuthenticationConverter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.security.authentication.AuthenticationManager
-import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration
+import org.springframework.core.annotation.Order
+import org.springframework.http.HttpMethod
+import org.springframework.security.config.Customizer
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
+import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.jwt.JwtValidators
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.web.SecurityFilterChain
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
 
+/**
+ * Segurança da API (Resource Server). A cadeia do Authorization Server está em [AuthorizationServerConfig].
+ * Ordem das cadeias: 1 = endpoints OAuth2, 2 = rotas da API (token Bearer), 3 = login e Swagger.
+ */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-class SecurityConfig(
-    private val jwtAuthFilter: JwtAuthFilter
-) {
+class SecurityConfig {
 
     @Bean
-    fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
+    @Order(2)
+    fun apiSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http
-            .cors { }
+            .securityMatcher("/api/**")
+            .cors(Customizer.withDefaults())
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests { auth ->
                 auth
-                    .requestMatchers("/api/auth/**").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                     .requestMatchers("/api/public/**").permitAll()
                     .requestMatchers("/api/categories/**").permitAll()
                     .requestMatchers("/api/payments/webhook").permitAll()
-                    .requestMatchers("/swagger-ui/**", "/swagger-ui.html").permitAll()
-                    .requestMatchers("/v3/api-docs/**").permitAll()
                     .anyRequest().authenticated()
             }
-            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter::class.java)
+            .oauth2ResourceServer { it.jwt { jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()) } }
 
         return http.build()
     }
 
+    /** Tela de login (usada pelo fluxo authorization_code, no navegador do sistema) e documentação. */
     @Bean
-    fun passwordEncoder(): PasswordEncoder = BCryptPasswordEncoder()
+    @Order(3)
+    fun defaultSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
+        http
+            .authorizeHttpRequests { auth ->
+                auth
+                    .requestMatchers("/swagger-ui/**", "/swagger-ui.html").permitAll()
+                    .requestMatchers("/v3/api-docs/**").permitAll()
+                    .requestMatchers("/error").permitAll()
+                    .anyRequest().authenticated()
+            }
+            .formLogin(Customizer.withDefaults())
+
+        return http.build()
+    }
+
+    /** Valida assinatura, expiração, emissor (`iss`) e destinatário (`aud`) dos access tokens. */
+    @Bean
+    fun jwtDecoder(keys: RsaKeyProvider, properties: AuthProperties): JwtDecoder =
+        NimbusJwtDecoder.withPublicKey(keys.publicKey).build().apply {
+            setJwtValidator(
+                DelegatingOAuth2TokenValidator(
+                    JwtValidators.createDefaultWithIssuer(properties.issuer),
+                    AudienceValidator(properties.audience)
+                )
+            )
+        }
 
     @Bean
-    fun authenticationManager(config: AuthenticationConfiguration): AuthenticationManager =
-        config.authenticationManager
+    fun passwordEncoder(): PasswordEncoder = BCryptPasswordEncoder()
 }

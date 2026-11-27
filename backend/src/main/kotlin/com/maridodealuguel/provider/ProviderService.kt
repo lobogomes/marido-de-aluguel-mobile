@@ -50,9 +50,11 @@ class ProviderService(
         size: Int
     ): PageResponse<ProviderSummaryResponse> {
         val pageable = PageRequest.of(page, size, Sort.by("completedJobs").descending())
-        val providers = providerRepository.findNearbyProviders(
-            latitude, longitude, radiusKm, categoryId, pageable
-        )
+        val providers = if (latitude != null && longitude != null && radiusKm != null) {
+            providerRepository.findNearbyProviders(latitude, longitude, radiusKm, categoryId, pageable)
+        } else {
+            providerRepository.findAvailableProviders(categoryId, pageable)
+        }
 
         val content = providers.content.map { it.toSummaryResponse() }
 

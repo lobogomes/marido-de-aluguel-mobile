@@ -2,6 +2,7 @@ package com.maridodealuguel.common
 
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.validation.FieldError
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -44,6 +45,17 @@ class GlobalExceptionHandler {
             fieldErrors = fieldErrors
         )
         return ResponseEntity.badRequest().body(error)
+    }
+
+    /** Sem ele, o handler genérico abaixo transformaria o 403 do `@PreAuthorize` em 500. */
+    @ExceptionHandler(AccessDeniedException::class)
+    fun handleAccessDenied(ex: AccessDeniedException): ResponseEntity<ErrorResponse> {
+        val error = ErrorResponse(
+            status = HttpStatus.FORBIDDEN.value(),
+            error = HttpStatus.FORBIDDEN.reasonPhrase,
+            message = "Access denied"
+        )
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error)
     }
 
     @ExceptionHandler(Exception::class)

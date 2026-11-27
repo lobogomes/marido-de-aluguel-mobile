@@ -1,4 +1,8 @@
 spring:
+  # Mesmas credenciais do docker-compose.yml
+  datasource:
+    username: ${DB_USERNAME:marido}
+    password: ${DB_PASSWORD:marido_dev_2024}
   jpa:
     show-sql: true
     hibernate:
@@ -6,6 +10,15 @@ spring:
     properties:
       hibernate:
         format_sql: true
+
+app:
+  auth:
+    client:
+      # Em dev também aceita o Expo web e o Expo Go (a URL do Expo Go muda com o IP da máquina)
+      redirect-uris:
+        - maridodealuguel://auth/callback
+        - http://localhost:8081/auth/callback
+        - ${AUTH_DEV_EXTRA_REDIRECT_URI:exp://localhost:8081/--/auth/callback}
 
 logging:
   level:

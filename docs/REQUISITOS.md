@@ -1,0 +1,471 @@
+# Requisitos de Integração — Frontend ↔ API
+
+Atualizado em 26/11/2026. Hoje nenhuma tela do app chama a API: tudo vem de dados mock. Este documento lista o que precisa ser integrado ou implementado, por fluxo.
+
+---
+
+## 1. Exemplo: como integrar a API no frontend
+
+Padrão genérico em 4 peças. Siga a mesma estrutura para cada recurso (auth, providers, bookings…).
+
+```
+src/
+  services/
+    api/
+      tokenStorage.ts     → guarda/lê o JWT
+      apiClient.ts        → fetch base: URL, token, erros
+      categoryApi.ts      → chamadas de um recurso (1 arquivo por recurso)
+    CategoryService.tsx   → Context + Provider + useCategoryService()
+  types/index.ts          → tipos da API e do app
+```
+
+### 1.1 Guardar o token — `src/services/api/tokenStorage.ts`
+
+Requer `npx expo install expo-secure-store`. O SecureStore não funciona na web, então lá usamos `localStorage`.
+
+```ts
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+
+const KEY = 'auth.accessToken';
+
+export const tokenStorage = {
+  async get(): Promise<string | null> {
+    if (Platform.OS === 'web') return localStorage.getItem(KEY);
+    return SecureStore.getItemAsync(KEY);
+  },
+  async set(token: string): Promise<void> {
+    if (Platform.OS === 'web') return localStorage.setItem(KEY, token);
+    await SecureStore.setItemAsync(KEY, token);
+  },
+  async clear(): Promise<void> {
+    if (Platform.OS === 'web') return localStorage.removeItem(KEY);
+    await SecureStore.deleteItemAsync(KEY);
+  },
+};
+```
+
+### 1.2 Cliente HTTP — `src/services/api/apiClient.ts`
+
+Um único ponto que monta a URL, coloca o token e transforma erro HTTP em `ApiError`.
+
+```ts
+import { tokenStorage } from './tokenStorage';
+
+// Defina EXPO_PUBLIC_API_URL no frontend/.env
+// Emulador Android: use http://10.0.2.2:8080/api (localhost aponta para o próprio emulador)
+// Celular físico: use o IP da sua máquina na rede, ex. http://192.168.0.10:8080/api
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api';
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly fieldErrors: Record<string, string> | null = null,
+  ) {
+    super(message);
+  }
+}
+
+type RequestOptions = {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  query?: Record<string, string | number | boolean | undefined | null>;
+  auth?: boolean; // false para rotas públicas
+};
+
+function buildQuery(query: RequestOptions['query']): string {
+  const parts = Object.entries(query ?? {})
+    .filter(([, v]) => v !== undefined && v !== null)
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+  return parts.length ? `?${parts.join('&')}` : '';
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, query, auth = true } = options;
+
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (auth) {
+    const token = await tokenStorage.get();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${path}${buildQuery(query)}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, 'Sem conexão com o servidor.');
+  }
+
+  if (response.status === 204) return undefined as T;
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    // Formato do GlobalExceptionHandler: { status, error, message, fieldErrors }
+    throw new ApiError(response.status, data?.message ?? `Erro ${response.status}`, data?.fieldErrors ?? null);
+  }
+
+  return data as T;
+}
+```
+
+### 1.3 Chamadas de um recurso — `src/services/api/categoryApi.ts`
+
+Só descreve endpoints. Sem estado, sem React.
+
+```ts
+import { apiRequest } from './apiClient';
+import { ApiCategory, ServiceCategory } from '../../types';
+
+// Converte o formato da API para o formato usado nas telas
+// Atenção: hoje o app usa ids em texto ("eletrica"); a API usa números (1).
+// Ao integrar, quem filtra por categoria passa a usar o id numérico como string.
+const toCategory = (c: ApiCategory): ServiceCategory => ({
+  id: String(c.id),
+  name: c.name,
+  icon: c.icon,
+  color: c.color,
+  description: c.description ?? '',
+});
+
+export const categoryApi = {
+  async list(): Promise<ServiceCategory[]> {
+    const data = await apiRequest<ApiCategory[]>('/categories', { auth: false });
+    return data.map(toCategory);
+  },
+};
+```
+
+Em `src/types/index.ts` (tipos sempre centralizados):
+
+```ts
+// Formato exato que o backend devolve
+export type ApiCategory = {
+  id: number;
+  name: string;
+  icon: string;
+  color: string;
+  description: string | null;
+};
+```
+
+### 1.4 Service com Context — `src/services/CategoryService.tsx`
+
+Guarda o estado (dados, carregando, erro) e expõe pelo hook `useXxxService()`.
+
+```tsx
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { categoryApi } from './api/categoryApi';
+import { ApiError } from './api/apiClient';
+import { ServiceCategory } from '../types';
+
+type CategoryServiceValue = {
+  categories: ServiceCategory[];
+  loading: boolean;
+  error: string | null;
+  reload: () => Promise<void>;
+};
+
+const CategoryContext = createContext<CategoryServiceValue | null>(null);
+
+export function CategoryServiceProvider({ children }: { children: ReactNode }) {
+  const [categories, setCategories] = useState<ServiceCategory[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setCategories(await categoryApi.list());
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Erro inesperado.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  return (
+    <CategoryContext.Provider value={{ categories, loading, error, reload }}>
+      {children}
+    </CategoryContext.Provider>
+  );
+}
+
+export function useCategoryService(): CategoryServiceValue {
+  const ctx = useContext(CategoryContext);
+  if (!ctx) throw new Error('useCategoryService deve ser usado dentro de CategoryServiceProvider');
+  return ctx;
+}
+```
+
+Registre o Provider em `app/_layout.tsx` junto dos outros, e na tela:
+
+```tsx
+const { categories, loading, error, reload } = useCategoryService();
+
+if (loading) return <ActivityIndicator />;
+if (error) return <ErrorState message={error} onRetry={reload} />;
+// renderiza categories...
+```
+
+### 1.5 Teste — `src/services/api/__tests__/apiClient.test.ts`
+
+Mocke o `fetch` global; não chame a API real nos testes unitários.
+
+```ts
+import { apiRequest, ApiError } from '../apiClient';
+
+jest.mock('../tokenStorage', () => ({
+  tokenStorage: { get: jest.fn().mockResolvedValue('abc'), set: jest.fn(), clear: jest.fn() },
+}));
+
+const mockFetch = (status: number, body: unknown) => {
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: status >= 200 && status < 300,
+    status,
+    json: () => Promise.resolve(body),
+  }) as jest.Mock;
+};
+
+it('envia o token e devolve o JSON', async () => {
+  mockFetch(200, [{ id: 1 }]);
+  await expect(apiRequest('/categories')).resolves.toEqual([{ id: 1 }]);
+  expect(global.fetch).toHaveBeenCalledWith(
+    expect.stringContaining('/categories'),
+    expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer abc' }) }),
+  );
+});
+
+it('lança ApiError com a mensagem do backend', async () => {
+  mockFetch(400, { status: 400, message: 'E-mail já cadastrado', fieldErrors: null });
+  await expect(apiRequest('/auth/register', { method: 'POST', body: {} })).rejects.toEqual(
+    new ApiError(400, 'E-mail já cadastrado'),
+  );
+});
+```
+
+---
+
+## 2. Convenções da API
+
+| Item | Valor |
+|---|---|
+| Base URL dev | `http://localhost:8080/api` (ver nota de Android em 1.2) |
+| Base URL prod | `https://api.maridodealuguel.com.br/api` |
+| Swagger | `http://localhost:8080/swagger-ui/index.html` |
+| Auth | Header `Authorization: Bearer <accessToken>` |
+| Rotas públicas | `/auth/register`, `/oauth2/**`, `/categories`, `/payments/webhook` |
+| Erro | `{ status, error, message, fieldErrors }` |
+| Paginação | Query `page` (0-based), `size`. Resposta `{ content, page, size, totalElements, totalPages, last }` |
+| Datas | `scheduledDate` = `"2026-12-01"`, `scheduledTime` = `"14:30:00"` |
+
+### Valores que mudam entre app e API
+
+O app usa nomes em português; a API, em inglês maiúsculo. Converta **só na camada `api/`**, nunca nas telas.
+
+| Conceito | App (`src/types`) | API |
+|---|---|---|
+| Tipo de usuário | `cliente`, `prestador` | `CLIENT`, `PROVIDER` |
+| Status do agendamento | `pendente`, `confirmado`, `em_andamento`, `concluido`, `cancelado` | `PENDING`, `CONFIRMED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED` |
+| Urgência | — | `NORMAL`, `URGENT`, `EMERGENCY` |
+| Método de pagamento | `pix`, `credito`, `debito` | `PIX`, `CREDIT_CARD`, `DEBIT_CARD`, `BOLETO` |
+| Status do pagamento | — | `PENDING`, `APPROVED`, `REJECTED`, `REFUNDED` |
+
+```ts
+// Exemplo: um mapa tipado garante que nenhum valor fique de fora
+const BOOKING_STATUS_FROM_API = {
+  PENDING: 'pendente',
+  CONFIRMED: 'confirmado',
+  IN_PROGRESS: 'em_andamento',
+  COMPLETED: 'concluido',
+  CANCELLED: 'cancelado',
+} as const satisfies Record<ApiBookingStatus, BookingStatus>;
+```
+
+---
+
+## 3. Requisitos por fluxo
+
+Legenda: **API** = endpoint já existe · **BACK** = precisa implementar no backend · **FRONT** = precisa implementar no app.
+
+### 3.0 Base (pré-requisito de todos)
+
+- [ ] FRONT — `tokenStorage`, `apiClient`, `ApiError` (seção 1)
+- [ ] FRONT — `EXPO_PUBLIC_API_URL` em `frontend/.env` + `.env.example`
+- [ ] FRONT — mapas de conversão de enums (seção 2)
+- [ ] FRONT — componentes reutilizáveis de carregando / erro / lista vazia em `src/components/`
+
+### 3.1 Autenticação e autorização — `AuthService` (OAuth2.0)
+
+**Decisão (2026-11-26):** OAuth2.0 com **Spring Authorization Server embutido no backend** (MVP). Sem serviço novo; usuários continuam na tabela `User` (BCrypt). Por usar o padrão, migrar depois para Keycloak/IdP gerenciado só troca a URL do emissor. Não faz parte do MVP: MFA, painel de usuários, login social, auditoria detalhada.
+
+| Ação | Endpoint |
+|---|---|
+| Login | fluxo `authorization_code` + PKCE: `GET /oauth2/authorize` → `POST /oauth2/token` → `{ access_token, refresh_token, expires_in }` |
+| Cadastro | `POST /auth/register` `{ name, email, phone, password, type }` (cria a conta; o login segue o fluxo OAuth2) |
+| Renovar sessão | `POST /oauth2/token` com `grant_type=refresh_token` |
+| Usuário logado | `GET /users/me` |
+| Chaves públicas | `GET /oauth2/jwks` (usado pelo Resource Server) |
+
+Requisitos de segurança:
+- [x] BACK — client público do app (sem secret), PKCE obrigatório, redirect URI do app registrada; grant `password` proibido (`POST /auth/login` removido)
+- [x] BACK — access token curto (15 min); refresh token com rotação (o token antigo é recusado)
+- [ ] BACK — detecção de reuso com revogação de toda a sessão (o Spring Authorization Server não traz pronto; hoje só recusa o token já usado)
+- [x] BACK — Resource Server valida assinatura, `iss`, `aud` e expiração; `JwtAuthFilter`/`JwtUtil` removidos
+- [x] BACK — claim `role` (`CLIENT`/`PROVIDER`) e scopes (ex.: `booking:write`); `@PreAuthorize` nos endpoints; acesso negado → `403`
+- [x] BACK — chaves de assinatura RSA fora do repositório (`AUTH_RSA_PRIVATE_KEY`/`AUTH_RSA_PUBLIC_KEY`; só dev/test geram chave efêmera)
+- [ ] INFRA — HTTPS em produção e `SPRING_PROFILES_ACTIVE=prod` + `AUTH_ISSUER` com a URL pública
+- [x] FRONT — `expo-auth-session` com PKCE, abrindo o navegador do sistema (nunca formulário que envia a senha direto a um endpoint de token)
+- [x] FRONT — tokens em `expo-secure-store`, nunca em `AsyncStorage`
+
+Requisitos do app:
+
+- [x] FRONT — trocar `MOCK_USERS` pelo fluxo OAuth2 acima; salvar os dois tokens
+- [x] FRONT — ao abrir o app, ler o token salvo e chamar `/users/me`; válido → tabs, inválido → login
+- [x] FRONT — logout apaga os tokens
+- [x] FRONT — em resposta `401`, renovar com o refresh token uma vez; falhou → logout
+- [x] FRONT — exibir `fieldErrors` nos campos do formulário de cadastro
+- [x] FRONT — remover o texto "Tente: amanda@email.com" do login
+
+**Aceite:** cadastro novo entra direto no app; fechar e reabrir mantém logado; senha errada mostra o erro na tela de login do servidor.
+
+_Implementado em `feat/oauth2` com testes unitários. O aceite ponta a ponta (app + backend + Postgres) ainda precisa ser feito à mão: veja "Como testar o login" no README._
+
+### 3.2 Busca de prestadores — Home, Buscar, `prestador/[id]`
+
+| Ação | Endpoint |
+|---|---|
+| Categorias | `GET /categories` |
+| Buscar | `GET /providers?latitude=&longitude=&radiusKm=&categoryId=&page=&size=` |
+| Detalhe | `GET /providers/{id}` |
+| Avaliações | `GET /providers/{id}/reviews` |
+
+- [ ] FRONT — substituir `MOCK_PROVIDERS` em Home, Buscar, detalhe e novo agendamento
+- [ ] FRONT — substituir a lista fixa de `src/constants/categories.ts` por `GET /categories`
+- [ ] FRONT — pedir permissão de localização (`expo-location`, já instalado) e enviar `latitude`/`longitude`; sem permissão, buscar sem coordenadas
+- [ ] FRONT — paginação infinita na lista de Buscar
+- [ ] FRONT — avaliações reais na tela do prestador
+- [ ] BACK — decidir se `GET /providers/**` é público (CLAUDE.md diz que sim; o `SecurityConfig` exige login)
+
+**Aceite:** com localização liberada, Home mostra prestadores próximos ordenados; filtro por categoria funciona.
+
+### 3.3 Agendamentos (cliente) — `BookingService`
+
+| Ação | Endpoint |
+|---|---|
+| Criar | `POST /bookings` `{ providerId, categoryId?, service, urgency, scheduledDate?, scheduledTime?, address?, latitude?, longitude?, description? }` |
+| Listar meus | `GET /bookings/client?status=&page=&size=` |
+| Detalhe | `GET /bookings/{id}` |
+| Cancelar | `PATCH /bookings/{id}/status` `{ status: "CANCELLED" }` |
+
+- [ ] FRONT — trocar `MOCK_BOOKINGS` pelas chamadas acima
+- [ ] FRONT — abas Ativos / Concluídos / Cancelados usando o filtro `status`
+- [ ] FRONT — botão "Cancelar" em agendamentos pendentes ou confirmados
+- [ ] FRONT — puxar para atualizar (pull-to-refresh)
+
+**Aceite:** agendamento criado aparece em "Ativos" e persiste depois de reabrir o app.
+
+### 3.4 Lado do prestador — não existe
+
+- [ ] BACK — `POST /providers/me` para criar o perfil (bio, localização, disponibilidade). Hoje o cadastro com `type=PROVIDER` não cria o registro em `providers`
+- [ ] BACK — `PUT /providers/me` e CRUD de serviços e preços (`/providers/me/services`)
+- [ ] FRONT — após cadastro como prestador, tela de completar perfil e cadastrar serviços
+- [ ] FRONT — navegação própria do prestador (tabs diferentes conforme `userType`)
+- [ ] FRONT — lista de pedidos recebidos: `GET /bookings/provider`
+- [ ] FRONT — ações: aceitar (`CONFIRMED`), iniciar (`IN_PROGRESS`), concluir (`COMPLETED` + `finalPrice`), recusar (`CANCELLED`)
+
+**Aceite:** um prestador cadastrado aparece na busca do cliente e consegue levar um pedido até "concluído".
+
+### 3.5 Pagamento — `pagamento/[id]`
+
+Decisão de produto: o cliente **paga depois** do serviço concluído.
+
+| Ação | Endpoint |
+|---|---|
+| Iniciar pagamento | `POST /payments` `{ bookingId, method }` |
+| Consultar | `GET /payments/booking/{bookingId}` |
+
+- [ ] BACK — integrar Mercado Pago (TODOs em `PaymentService.kt`): Pix com QR + copia e cola; cartão via Checkout Pro
+- [ ] BACK — split marketplace: repasse ao prestador + comissão da plataforma (5%)
+- [ ] BACK — só permitir pagamento de agendamento `COMPLETED`; aprovação não deve mudar o status para `CONFIRMED`
+- [ ] FRONT — remover cartões fictícios; exibir QR Pix / abrir Checkout Pro
+- [ ] FRONT — consultar o status do pagamento até aprovar (polling) e mostrar confirmação
+- [ ] FRONT — botão "Pagar" só aparece em agendamentos concluídos e não pagos
+
+**Aceite:** pagamento Pix em sandbox do Mercado Pago muda o status para aprovado no app.
+
+### 3.6 Avaliações
+
+- [ ] FRONT — tela/modal de avaliação (nota 1–5 + comentário) após pagamento: `POST /reviews` `{ bookingId, rating, comment? }`
+- [ ] FRONT — card de agendamento concluído sem avaliação mostra "Avaliar"
+
+### 3.7 Notificações
+
+- [ ] BACK — implementar `NotificationService` (FCM + e-mail) e chamá-lo nas mudanças de status e no pagamento aprovado
+- [ ] BACK — endpoint para registrar o token do dispositivo (`POST /users/me/devices`)
+- [ ] FRONT — `expo-notifications`: pedir permissão, obter token, enviar ao backend
+- [ ] FRONT — tocar na notificação abre o agendamento
+
+### 3.8 Perfil — 8 itens do menu sem ação
+
+| Item | Precisa |
+|---|---|
+| Editar perfil | FRONT — tela usando `GET`/`PUT /users/me` (API pronta) |
+| Notificações | FRONT — preferências; BACK — onde salvar |
+| Formas de pagamento | Avaliar se é necessário (Mercado Pago guarda os cartões) |
+| Endereços salvos | BACK — CRUD `/users/me/addresses`; FRONT — tela |
+| Central de ajuda | FRONT — tela estática / link WhatsApp |
+| Avaliar o app | FRONT — `expo-store-review` |
+| Privacidade / Termos | FRONT — telas estáticas ou WebView |
+
+### 3.9 Upload de foto
+
+- [ ] BACK/FRONT — foto de perfil (usuário e prestador) via Firebase Storage; salvar a URL em `avatarUrl`
+
+---
+
+## 4. Pendências de backend que bloqueiam (segurança)
+
+Resolver antes de liberar pagamento real.
+
+- [ ] **Webhook aceita qualquer coisa:** `/payments/webhook` é público e aprova o pagamento sem validar a assinatura nem consultar o Mercado Pago. Validar `x-signature` e buscar o status real na API do MP.
+- [ ] **Valor vem do app:** `CreatePaymentRequest.amount` é enviado pelo cliente. O backend deve calcular a partir de `finalPrice` do agendamento.
+- [ ] **Status sem regra:** `PATCH /bookings/{id}/status` deixa cliente ou prestador ir para qualquer status. Definir as transições:
+
+| De | Para | Quem |
+|---|---|---|
+| `PENDING` | `CONFIRMED` | prestador |
+| `PENDING` | `CANCELLED` | cliente ou prestador |
+| `CONFIRMED` | `IN_PROGRESS` | prestador |
+| `CONFIRMED` | `CANCELLED` | cliente ou prestador |
+| `IN_PROGRESS` | `COMPLETED` (+ `finalPrice`) | prestador |
+
+Qualquer outra combinação → `409 Conflict`.
+
+---
+
+## 5. Ordem sugerida
+
+1. Segurança do backend (seção 4)
+2. Base do frontend (3.0)
+3. Autenticação (3.1)
+4. Busca de prestadores (3.2)
+5. Agendamentos do cliente (3.3)
+6. Lado do prestador (3.4)
+7. Pagamento (3.5)
+8. Avaliações (3.6)
+9. Notificações (3.7)
+10. Perfil e upload (3.8, 3.9)
+
+Cada item entra com seus testes unitários (regra do CLAUDE.md).

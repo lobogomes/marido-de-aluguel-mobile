@@ -4,6 +4,8 @@ import com.maridodealuguel.category.ServiceCategory
 import com.maridodealuguel.provider.Provider
 import com.maridodealuguel.user.User
 import jakarta.persistence.*
+import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.type.SqlTypes
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -22,7 +24,6 @@ enum class BookingStatus {
 @Table(name = "bookings")
 class Booking(
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
     @Column(columnDefinition = "uuid", updatable = false)
     val id: UUID = UUID.randomUUID(),
 
@@ -42,11 +43,13 @@ class Booking(
     val service: String,
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "urgency_level")
     val urgency: UrgencyLevel = UrgencyLevel.NORMAL,
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "booking_status")
     var status: BookingStatus = BookingStatus.PENDING,
 
     @Column(name = "scheduled_date")

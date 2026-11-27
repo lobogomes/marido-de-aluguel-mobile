@@ -11,7 +11,6 @@ import java.util.UUID
 @Table(name = "reviews")
 class Review(
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
     @Column(columnDefinition = "uuid", updatable = false)
     val id: UUID = UUID.randomUUID(),
 

@@ -105,3 +105,32 @@ export type NewBookingData = {
   description: string;
   estimatedPrice: number;
 };
+
+// ---- API (formato do backend) ----
+
+export type ApiUserType = 'CLIENT' | 'PROVIDER';
+
+/** Resposta de `GET /users/me`. */
+export type ApiUserProfile = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  type: ApiUserType;
+  avatarUrl: string | null;
+  createdAt: string;
+};
+
+/** Resposta de `POST /auth/register` (só cria a conta, não devolve token). */
+export type ApiRegisterResponse = {
+  userId: string;
+  name: string;
+  email: string;
+  userType: ApiUserType;
+};
+
+/** Tokens OAuth2 guardados no dispositivo. */
+export type TokenSet = {
+  accessToken: string;
+  refreshToken: string | null;
+};

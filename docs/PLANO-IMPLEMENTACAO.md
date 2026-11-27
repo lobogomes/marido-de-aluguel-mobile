@@ -15,12 +15,16 @@ App mobile + web para agendamento de servicos domesticos. Produto comercial com 
 - [x] Criar componentes reutilizaveis (StarRating, CategoryCard, ProviderCard, BookingCard)
 - [x] Configurar types centralizados, constantes e mock data
 
-### Regra: Testes a cada tarefa
-Toda tarefa deve incluir testes unitarios antes de ser marcada como concluida. Nao acumular testes para uma fase separada.
+### Regra: Testes a cada fase concluída
+Toda fase deve incluir testes unitarios antes de ser marcada como concluida. Nao acumular testes de uma fase para a próxima.
 
 ### Fase 1 — Integracao Frontend <-> Backend ⬜ PENDENTE
+Autenticacao e autorizacao via **OAuth2.0** (decisao 2026-11-26): Spring Authorization Server embutido no backend (MVP), `authorization_code` + PKCE. Ver `docs/REQUISITOS.md` secao 3.1. Branch: `feat/oauth2`.
 - [ ] T1.0 Criar utilitarios shared (formatadores, helpers HTTP, API client)
-- [ ] T1.1 Integrar AuthService com API real (login, register, token JWT, AsyncStorage)
+- [x] T1.0a Backend: Spring Authorization Server (emite tokens; usuarios na tabela `User`, BCrypt) + Resource Server; remover `JwtAuthFilter`/`JwtUtil`
+- [x] T1.0b Backend: autorizacao por roles `CLIENT`/`PROVIDER` (claim no token) + scopes, `@PreAuthorize` nos endpoints; testes JUnit 5 + MockK
+- [x] T1.0c Backend: access token curto (5-15 min), refresh token com rotacao (revogacao de toda a sessao em caso de reuso fica para depois); client publico do app (PKCE, sem secret) com redirect URI do app
+- [x] T1.1 Integrar AuthService com API real via OAuth2 (`expo-auth-session` + PKCE, navegador do sistema, tokens em `expo-secure-store`)
 - [ ] T1.2 Criar ProviderService (Context + Provider) com chamadas API
 - [ ] T1.3 Integrar BookingService com API real (CRUD + status)
 - [ ] T1.4 Criar CategoryService com chamada API
@@ -65,6 +69,9 @@ Toda tarefa deve incluir testes unitarios antes de ser marcada como concluida. N
 - [ ] T7.1 README.md, frontend/README.md, backend/README.md
 - [ ] docs/API.md, docs/DEPLOYMENT.md, docs/CONTRIBUTING.md, CHANGELOG.md
 
+### Evolucao futura da autenticacao (pos-MVP, nao fazer agora)
+MFA, painel de administracao de usuarios, login social (Google/Apple), auditoria detalhada de logins e alta disponibilidade. Como o app ja fala OAuth2 padrao, migrar para Keycloak ou IdP gerenciado (Auth0, Cognito) so troca a URL do emissor e a configuracao.
+
 ---
 
 ## Custos de Infra (estimativa mensal)
@@ -84,7 +91,7 @@ Toda tarefa deve incluir testes unitarios antes de ser marcada como concluida. N
 
 ## Verificacao por Fase
 
-1. **Fase 1:** Login real funciona, buscar prestadores retorna do banco, booking persiste no PostgreSQL
+1. **Fase 1:** Login OAuth2 (PKCE) funciona, token expirado renova, rota de PROVIDER recusa CLIENT (403), buscar prestadores retorna do banco, booking persiste no PostgreSQL
 2. **Fase 2:** PIX gera QR real, push chega no dispositivo, email enviado
 3. **Fase 3:** Perfil editavel com upload de foto, notificacoes listadas, review funciona
 4. **Fase 4:** Testes >80% cobertura, lint limpo, E2E verde

@@ -4,17 +4,18 @@ import com.maridodealuguel.booking.BookingRepository
 import com.maridodealuguel.booking.BookingStatus
 import com.maridodealuguel.common.ApiException
 import jakarta.validation.constraints.NotNull
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.math.BigDecimal
 import java.util.UUID
 
+/** O valor não vem do app: é sempre o `finalPrice` do agendamento concluído. */
 data class CreatePaymentRequest(
     @field:NotNull(message = "Booking ID is required")
     val bookingId: UUID,
-    val method: PaymentMethod,
-    val amount: BigDecimal
+    @field:NotNull(message = "Payment method is required")
+    val method: PaymentMethod
 )
 
 data class PaymentResponse(
@@ -29,19 +30,32 @@ data class PaymentResponse(
 )
 
 data class WebhookPayload(
-    val action: String?,
-    val data: WebhookData?
+    val action: String? = null,
+    val type: String? = null,
+    val data: WebhookData? = null
 )
 
 data class WebhookData(
-    val id: String?
+    val id: String? = null
+)
+
+/** Cabeçalhos e id que o Mercado Pago manda em cada notificação. */
+data class WebhookRequest(
+    val signature: String?,
+    val requestId: String?,
+    val dataId: String?,
+    val type: String?
 )
 
 @Service
 class PaymentService(
     private val paymentRepository: PaymentRepository,
-    private val bookingRepository: BookingRepository
+    private val bookingRepository: BookingRepository,
+    private val paymentGateway: PaymentGateway,
+    private val signatureVerifier: WebhookSignatureVerifier
 ) {
+
+    private val logger = LoggerFactory.getLogger(PaymentService::class.java)
 
     @Transactional
     fun createPayment(userId: UUID, request: CreatePaymentRequest): PaymentResponse {
@@ -52,6 +66,14 @@ class PaymentService(
             throw ApiException(HttpStatus.FORBIDDEN, "Only the client can create a payment")
         }
 
+        // Pagamento só depois do serviço concluído (decisão de produto: paga depois).
+        if (booking.status != BookingStatus.COMPLETED) {
+            throw ApiException(HttpStatus.CONFLICT, "Only completed bookings can be paid")
+        }
+
+        val amount = booking.finalPrice
+            ?: throw ApiException(HttpStatus.CONFLICT, "Booking has no final price")
+
         if (paymentRepository.findByBookingId(request.bookingId) != null) {
             throw ApiException(HttpStatus.CONFLICT, "Payment already exists for this booking")
         }
@@ -59,11 +81,11 @@ class PaymentService(
         val payment = Payment(
             booking = booking,
             method = request.method,
-            amount = request.amount
+            amount = amount
         )
 
-        // TODO: Integrate with Mercado Pago API to create actual payment
-        // For PIX, generate QR code via MP API
+        // TODO(T2.1): criar o pagamento no Mercado Pago (Pix: QR + copia e cola; cartão: Checkout Pro)
+        // e gravar mpPaymentId; até lá o webhook não encontra este pagamento.
         if (request.method == PaymentMethod.PIX) {
             payment.mpQrCode = "placeholder-qr-code-${payment.id}"
         }
@@ -72,26 +94,49 @@ class PaymentService(
         return saved.toResponse()
     }
 
+    /**
+     * Notificação do Mercado Pago. Só confia no que consultar na API do MP: o corpo do webhook
+     * serve apenas para saber qual pagamento mudou. Assinatura inválida → 401.
+     */
     @Transactional
-    fun processWebhook(payload: WebhookPayload) {
-        val paymentId = payload.data?.id ?: return
+    fun processWebhook(request: WebhookRequest) {
+        if (!signatureVerifier.isValid(request.signature, request.requestId, request.dataId)) {
+            throw ApiException(HttpStatus.UNAUTHORIZED, "Invalid webhook signature")
+        }
 
-        val payment = paymentRepository.findByMpPaymentId(paymentId) ?: return
+        if (request.type != null && request.type != "payment") return
+        val mpPaymentId = request.dataId ?: return
+        val payment = paymentRepository.findByMpPaymentId(mpPaymentId) ?: return
 
-        // TODO: Verify payment status with Mercado Pago API
-        // For now, mark as approved
-        payment.status = PaymentStatus.APPROVED
+        val remote = paymentGateway.fetchPayment(mpPaymentId) ?: run {
+            logger.warn("Pagamento {} não encontrado no Mercado Pago", mpPaymentId)
+            return
+        }
 
-        val booking = payment.booking
-        booking.status = BookingStatus.CONFIRMED
+        if (remote.status == PaymentStatus.APPROVED &&
+            (remote.amount == null || remote.amount.compareTo(payment.amount) != 0)
+        ) {
+            logger.error(
+                "Valor divergente no pagamento {}: esperado {}, Mercado Pago {}",
+                mpPaymentId, payment.amount, remote.amount
+            )
+            return
+        }
 
+        // O agendamento já está COMPLETED; aprovar o pagamento não muda o status dele.
+        payment.status = remote.status
         paymentRepository.save(payment)
-        bookingRepository.save(booking)
     }
 
-    fun getPaymentByBookingId(bookingId: UUID): PaymentResponse {
+    fun getPaymentByBookingId(bookingId: UUID, userId: UUID): PaymentResponse {
         val payment = paymentRepository.findByBookingId(bookingId)
             ?: throw ApiException(HttpStatus.NOT_FOUND, "Payment not found")
+
+        val booking = payment.booking
+        if (booking.client.id != userId && booking.provider.user.id != userId) {
+            throw ApiException(HttpStatus.FORBIDDEN, "Access denied")
+        }
+
         return payment.toResponse()
     }
 

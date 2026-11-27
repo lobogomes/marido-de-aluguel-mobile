@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { Booking } from '../types';
+import { Avatar } from './Avatar';
 
 const STATUS_LABELS: Record<string, string> = {
   pendente: 'Aguardando confirmação',
@@ -30,7 +31,7 @@ export function BookingCard({ booking, onPress }: Props) {
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.85}>
       <View style={styles.header}>
-        <Image source={{ uri: booking.provider.avatar }} style={styles.avatar} />
+        <Avatar name={booking.provider.name} uri={booking.provider.avatar} size={48} style={styles.avatar} />
         <View style={styles.headerInfo}>
           <Text style={styles.providerName}>{booking.provider.name}</Text>
           <Text style={styles.service}>{booking.service}</Text>
@@ -102,9 +103,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
     marginRight: 12,
   },
   headerInfo: {

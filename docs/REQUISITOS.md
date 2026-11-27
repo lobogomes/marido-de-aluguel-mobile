@@ -265,7 +265,7 @@ it('lança ApiError com a mensagem do backend', async () => {
 | Base URL prod | `https://api.maridodealuguel.com.br/api` |
 | Swagger | `http://localhost:8080/swagger-ui/index.html` |
 | Auth | Header `Authorization: Bearer <accessToken>` |
-| Rotas públicas | `/auth/register`, `/oauth2/**`, `/categories`, `/payments/webhook` |
+| Rotas públicas | `/auth/register`, `/oauth2/**`, `/categories`, `GET /providers/**`, `/payments/webhook` |
 | Erro | `{ status, error, message, fieldErrors }` |
 | Paginação | Query `page` (0-based), `size`. Resposta `{ content, page, size, totalElements, totalPages, last }` |
 | Datas | `scheduledDate` = `"2026-12-01"`, `scheduledTime` = `"14:30:00"` |
@@ -301,10 +301,10 @@ Legenda: **API** = endpoint já existe · **BACK** = precisa implementar no back
 
 ### 3.0 Base (pré-requisito de todos)
 
-- [ ] FRONT — `tokenStorage`, `apiClient`, `ApiError` (seção 1)
-- [ ] FRONT — `EXPO_PUBLIC_API_URL` em `frontend/.env` + `.env.example`
-- [ ] FRONT — mapas de conversão de enums (seção 2)
-- [ ] FRONT — componentes reutilizáveis de carregando / erro / lista vazia em `src/components/`
+- [x] FRONT — `tokenStorage`, `apiClient`, `ApiError` (seção 1)
+- [x] FRONT — `EXPO_PUBLIC_API_URL` em `frontend/.env` + `.env.example`
+- [x] FRONT — mapas de conversão de enums (seção 2) — `src/services/api/enumMaps.ts`
+- [x] FRONT — componentes reutilizáveis de carregando / erro / lista vazia em `src/components/` (`LoadingState`, `ErrorState`, `EmptyState`, `Avatar`)
 
 ### 3.1 Autenticação e autorização — `AuthService` (OAuth2.0)
 
@@ -351,12 +351,13 @@ _Implementado em `feat/oauth2` com testes unitários. O aceite ponta a ponta (ap
 | Detalhe | `GET /providers/{id}` |
 | Avaliações | `GET /providers/{id}/reviews` |
 
-- [ ] FRONT — substituir `MOCK_PROVIDERS` em Home, Buscar, detalhe e novo agendamento
-- [ ] FRONT — substituir a lista fixa de `src/constants/categories.ts` por `GET /categories`
-- [ ] FRONT — pedir permissão de localização (`expo-location`, já instalado) e enviar `latitude`/`longitude`; sem permissão, buscar sem coordenadas
-- [ ] FRONT — paginação infinita na lista de Buscar
-- [ ] FRONT — avaliações reais na tela do prestador
-- [ ] BACK — decidir se `GET /providers/**` é público (CLAUDE.md diz que sim; o `SecurityConfig` exige login)
+- [x] FRONT — substituir `MOCK_PROVIDERS` em Home, Buscar, detalhe e novo agendamento (`ProviderService` + `useProviderSearch`; o mock segue só no `BookingService` até a 3.3)
+- [x] FRONT — substituir a lista fixa de `src/constants/categories.ts` por `GET /categories` (`CategoryService`)
+- [x] FRONT — pedir permissão de localização (`expo-location`, já instalado) e enviar `latitude`/`longitude`; sem permissão, buscar sem coordenadas (`LocationService`)
+- [x] FRONT — paginação infinita na lista de Buscar (+ puxar para atualizar)
+- [x] FRONT — avaliações reais na tela do prestador
+- [x] BACK — `GET /providers/**` é público, como diz o CLAUDE.md
+- [ ] BACK — busca por texto (hoje o filtro de texto e a ordenação valem só para os itens já carregados) e ordenação por distância no servidor
 
 **Aceite:** com localização liberada, Home mostra prestadores próximos ordenados; filtro por categoria funciona.
 
@@ -393,12 +394,12 @@ Decisão de produto: o cliente **paga depois** do serviço concluído.
 
 | Ação | Endpoint |
 |---|---|
-| Iniciar pagamento | `POST /payments` `{ bookingId, method }` |
+| Iniciar pagamento | `POST /payments` `{ bookingId, method }` (o valor é o `finalPrice`, calculado no servidor) |
 | Consultar | `GET /payments/booking/{bookingId}` |
 
 - [ ] BACK — integrar Mercado Pago (TODOs em `PaymentService.kt`): Pix com QR + copia e cola; cartão via Checkout Pro
 - [ ] BACK — split marketplace: repasse ao prestador + comissão da plataforma (5%)
-- [ ] BACK — só permitir pagamento de agendamento `COMPLETED`; aprovação não deve mudar o status para `CONFIRMED`
+- [x] BACK — só permitir pagamento de agendamento `COMPLETED`; aprovação não deve mudar o status para `CONFIRMED`
 - [ ] FRONT — remover cartões fictícios; exibir QR Pix / abrir Checkout Pro
 - [ ] FRONT — consultar o status do pagamento até aprovar (polling) e mostrar confirmação
 - [ ] FRONT — botão "Pagar" só aparece em agendamentos concluídos e não pagos
@@ -439,9 +440,11 @@ Decisão de produto: o cliente **paga depois** do serviço concluído.
 
 Resolver antes de liberar pagamento real.
 
-- [ ] **Webhook aceita qualquer coisa:** `/payments/webhook` é público e aprova o pagamento sem validar a assinatura nem consultar o Mercado Pago. Validar `x-signature` e buscar o status real na API do MP.
-- [ ] **Valor vem do app:** `CreatePaymentRequest.amount` é enviado pelo cliente. O backend deve calcular a partir de `finalPrice` do agendamento.
-- [ ] **Status sem regra:** `PATCH /bookings/{id}/status` deixa cliente ou prestador ir para qualquer status. Definir as transições:
+- [x] **Webhook aceita qualquer coisa:** agora valida `x-signature` (HMAC-SHA256 com `MP_WEBHOOK_SECRET`; sem segredo, recusa tudo com `401`) e busca o status e o valor reais em `GET /v1/payments/{id}` do MP. Valor divergente não aprova.
+- [x] **Valor vem do app:** `amount` saiu de `CreatePaymentRequest`; o backend usa o `finalPrice` do agendamento.
+- [x] **Consulta sem dono:** `GET /payments/booking/{id}` só responde ao cliente ou ao prestador do agendamento (`403` para os demais).
+- [x] **Lista do prestador:** `GET /bookings/provider` buscava pelo id do usuário em vez do id do perfil de prestador; corrigido (sem perfil → `404`).
+- [x] **Status sem regra:** `PATCH /bookings/{id}/status` segue a tabela abaixo (`BookingStatusPolicy`). `finalPrice` é obrigatório (> 0) ao concluir e recusado (`400`) nas outras transições. Prestador não agenda o próprio serviço.
 
 | De | Para | Quem |
 |---|---|---|

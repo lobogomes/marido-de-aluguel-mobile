@@ -2,6 +2,9 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthServiceProvider } from '../src/services/AuthService';
 import { BookingServiceProvider } from '../src/services/BookingService';
+import { CategoryServiceProvider } from '../src/services/CategoryService';
+import { LocationServiceProvider } from '../src/services/LocationService';
+import { ProviderServiceProvider } from '../src/services/ProviderService';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StyleSheet } from 'react-native';
 
@@ -9,6 +12,9 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <AuthServiceProvider>
+        <LocationServiceProvider>
+        <CategoryServiceProvider>
+        <ProviderServiceProvider>
         <BookingServiceProvider>
           <StatusBar style="light" />
           <Stack screenOptions={{ headerShown: false }}>
@@ -29,6 +35,9 @@ export default function RootLayout() {
             />
           </Stack>
         </BookingServiceProvider>
+        </ProviderServiceProvider>
+        </CategoryServiceProvider>
+        </LocationServiceProvider>
       </AuthServiceProvider>
     </GestureHandlerRootView>
   );

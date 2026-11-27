@@ -27,16 +27,34 @@ class PaymentController(
         return ResponseEntity.status(HttpStatus.CREATED).body(payment)
     }
 
+    /** Público, mas protegido pela assinatura `x-signature` (ver [WebhookSignatureVerifier]). */
     @PostMapping("/webhook")
-    fun handleWebhook(@RequestBody payload: WebhookPayload): ResponseEntity<Void> {
-        paymentService.processWebhook(payload)
+    fun handleWebhook(
+        @RequestHeader("x-signature", required = false) signature: String?,
+        @RequestHeader("x-request-id", required = false) requestId: String?,
+        @RequestParam("data.id", required = false) dataIdParam: String?,
+        @RequestParam("type", required = false) typeParam: String?,
+        @RequestBody(required = false) payload: WebhookPayload?
+    ): ResponseEntity<Void> {
+        paymentService.processWebhook(
+            WebhookRequest(
+                signature = signature,
+                requestId = requestId,
+                // A assinatura do MP é calculada sobre o data.id da query string.
+                dataId = dataIdParam ?: payload?.data?.id,
+                type = typeParam ?: payload?.type
+            )
+        )
         return ResponseEntity.ok().build()
     }
 
     @PreAuthorize(Access.BOOKING_READ)
     @GetMapping("/booking/{bookingId}")
-    fun getPaymentByBooking(@PathVariable bookingId: UUID): ResponseEntity<PaymentResponse> {
-        val payment = paymentService.getPaymentByBookingId(bookingId)
+    fun getPaymentByBooking(
+        authentication: Authentication,
+        @PathVariable bookingId: UUID
+    ): ResponseEntity<PaymentResponse> {
+        val payment = paymentService.getPaymentByBookingId(bookingId, authentication.userId())
         return ResponseEntity.ok(payment)
     }
 }

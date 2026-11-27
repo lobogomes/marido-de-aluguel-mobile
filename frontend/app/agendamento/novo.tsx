@@ -9,7 +9,7 @@ import { Colors } from '../../src/constants/colors';
 import { useBookingService } from '../../src/services/BookingService';
 import { URGENCY_OPTIONS } from '../../src/constants/categories';
 import { UrgencyLevel } from '../../src/types';
-import { MOCK_PROVIDERS } from '../../src/constants/mock-providers';
+import { useProviderService } from '../../src/services/ProviderService';
 
 const TIME_SLOTS = ['08:00', '09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
 
@@ -32,7 +32,9 @@ function getNextDays(n: number) {
 
 export default function NovoAgendamentoScreen() {
   const { pendingBooking, setPendingBooking, createBooking } = useBookingService();
-  const provider = MOCK_PROVIDERS.find(p => p.id === pendingBooking?.providerId);
+  const { getCached } = useProviderService();
+  // A tela do prestador já carregou e guardou o prestador antes de abrir esta.
+  const provider = pendingBooking?.providerId ? getCached(pendingBooking.providerId) : undefined;
 
   const [urgency, setUrgency] = useState<UrgencyLevel>('normal');
   const [selectedDate, setSelectedDate] = useState<string>('');
@@ -63,7 +65,7 @@ export default function NovoAgendamentoScreen() {
       address,
       description,
       estimatedPrice: totalPrice,
-    });
+    }, provider!);
 
     setPendingBooking(null);
     router.replace(`/pagamento/${booking.id}`);

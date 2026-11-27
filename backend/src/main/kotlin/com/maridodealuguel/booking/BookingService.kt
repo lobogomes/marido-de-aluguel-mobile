@@ -76,6 +76,10 @@ class BookingService(
         val provider = providerRepository.findById(request.providerId)
             .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Provider not found") }
 
+        if (provider.user.id == clientId) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "You cannot book your own service")
+        }
+
         val category = request.categoryId?.let {
             categoryRepository.findById(it).orElse(null)
         }
@@ -128,7 +132,10 @@ class BookingService(
         )
     }
 
-    fun getBookingsByProvider(providerId: UUID, status: BookingStatus?, page: Int, size: Int): PageResponse<BookingResponse> {
+    /** [providerUserId] é o id do usuário logado (claim `sub`), não o id da tabela `providers`. */
+    fun getBookingsByProvider(providerUserId: UUID, status: BookingStatus?, page: Int, size: Int): PageResponse<BookingResponse> {
+        val providerId = providerRepository.findByUserId(providerUserId)?.id
+            ?: throw ApiException(HttpStatus.NOT_FOUND, "Provider profile not found")
         val pageable = PageRequest.of(page, size, Sort.by("createdAt").descending())
         val bookings = if (status != null) {
             bookingRepository.findByProviderIdAndStatus(providerId, status, pageable)
@@ -151,13 +158,30 @@ class BookingService(
         val booking = bookingRepository.findById(bookingId)
             .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Booking not found") }
 
-        if (booking.client.id != userId && booking.provider.user.id != userId) {
-            throw ApiException(HttpStatus.FORBIDDEN, "Access denied")
+        val actor = when (userId) {
+            booking.provider.user.id -> BookingActor.PROVIDER
+            booking.client.id -> BookingActor.CLIENT
+            else -> throw ApiException(HttpStatus.FORBIDDEN, "Access denied")
+        }
+
+        if (!BookingStatusPolicy.isAllowed(booking.status, request.status, actor)) {
+            throw ApiException(
+                HttpStatus.CONFLICT,
+                "Cannot change status from ${booking.status} to ${request.status}"
+            )
+        }
+
+        if (request.status == BookingStatus.COMPLETED) {
+            val finalPrice = request.finalPrice
+            if (finalPrice == null || finalPrice <= BigDecimal.ZERO) {
+                throw ApiException(HttpStatus.BAD_REQUEST, "Final price is required to complete the booking")
+            }
+            booking.finalPrice = finalPrice
+        } else if (request.finalPrice != null) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "Final price can only be set when completing the booking")
         }
 
         booking.status = request.status
-        request.finalPrice?.let { booking.finalPrice = it }
-
         val saved = bookingRepository.save(booking)
         return saved.toResponse()
     }

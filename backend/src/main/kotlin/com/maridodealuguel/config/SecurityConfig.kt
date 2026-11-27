@@ -43,6 +43,8 @@ class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                     .requestMatchers("/api/public/**").permitAll()
                     .requestMatchers("/api/categories/**").permitAll()
+                    // Busca, perfil e avaliações de prestadores são vitrine pública (CLAUDE.md).
+                    .requestMatchers(HttpMethod.GET, "/api/providers/**").permitAll()
                     .requestMatchers("/api/payments/webhook").permitAll()
                     .anyRequest().authenticated()
             }

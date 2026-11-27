@@ -6,10 +6,15 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
-import { MOCK_PROVIDERS } from '../../src/constants/mock-providers';
-import { SERVICE_CATEGORIES, URGENCY_OPTIONS } from '../../src/constants/categories';
+import { URGENCY_OPTIONS } from '../../src/constants/categories';
 import { ProviderCard } from '../../src/components/ProviderCard';
 import { CategoryCard } from '../../src/components/CategoryCard';
+import { LoadingState } from '../../src/components/LoadingState';
+import { ErrorState } from '../../src/components/ErrorState';
+import { EmptyState } from '../../src/components/EmptyState';
+import { useCategoryService } from '../../src/services/CategoryService';
+import { useProviderSearch } from '../../src/services/useProviderSearch';
+import { filterProviders, sortProviders } from '../../src/utils/providerFilters';
 import { FilterOptions, UrgencyLevel } from '../../src/types';
 
 export default function BuscarScreen() {
@@ -24,32 +29,16 @@ export default function BuscarScreen() {
     urgency: params.urgencia as UrgencyLevel | undefined,
   });
 
-  const filtered = useMemo(() => {
-    let list = [...MOCK_PROVIDERS];
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      list = list.filter(p =>
-        p.name.toLowerCase().includes(q) ||
-        p.services.some(s => s.toLowerCase().includes(q))
-      );
-    }
-    if (selectedCategory) {
-      list = list.filter(p => p.serviceCategories.includes(selectedCategory));
-    }
-    if (filters.minRating > 0) {
-      list = list.filter(p => p.rating >= filters.minRating);
-    }
-    if (filters.maxDistance < 50) {
-      list = list.filter(p => (p.distance ?? 0) <= filters.maxDistance);
-    }
-    list.sort((a, b) => {
-      if (filters.sortBy === 'avaliacao') return b.rating - a.rating;
-      if (filters.sortBy === 'distancia') return (a.distance ?? 0) - (b.distance ?? 0);
-      if (filters.sortBy === 'preco') return a.priceRange.min - b.priceRange.min;
-      return 0;
-    });
-    return list;
-  }, [search, selectedCategory, filters]);
+  const { categories } = useCategoryService();
+  // Categoria e raio vão para a API; texto, avaliação e ordenação valem para os itens carregados.
+  const { providers, totalItems, loading, loadingMore, refreshing, error, reload, refresh, loadMore } =
+    useProviderSearch({ categoryId: selectedCategory, radiusKm: filters.maxDistance });
+
+  const filtered = useMemo(
+    () => sortProviders(filterProviders(providers, search, filters.minRating), filters.sortBy),
+    [providers, search, filters.minRating, filters.sortBy],
+  );
+  const isFiltering = search.trim() !== '' || filters.minRating > 0;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -79,7 +68,7 @@ export default function BuscarScreen() {
           </TouchableOpacity>
         </View>
         <FlatList
-          data={[{ id: '', name: 'Todos', icon: 'apps', color: Colors.primary, description: '' }, ...SERVICE_CATEGORIES]}
+          data={[{ id: '', name: 'Todos', icon: 'apps', color: Colors.primary, description: '' }, ...categories]}
           keyExtractor={i => i.id}
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -96,7 +85,9 @@ export default function BuscarScreen() {
       </View>
 
       <View style={styles.resultsHeader}>
-        <Text style={styles.count}>{filtered.length} profissionais encontrados</Text>
+        <Text style={styles.count}>
+          {isFiltering ? filtered.length : totalItems} profissionais encontrados
+        </Text>
         <Text style={styles.sortLabel}>
           Ordenado por: <Text style={{ color: Colors.primary, fontWeight: '700' }}>
             {filters.sortBy === 'avaliacao' ? 'Avaliação' : filters.sortBy === 'distancia' ? 'Distância' : 'Preço'}
@@ -115,12 +106,22 @@ export default function BuscarScreen() {
             onPress={() => router.push(`/prestador/${item.id}`)}
           />
         )}
+        refreshing={refreshing}
+        onRefresh={refresh}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.4}
+        ListFooterComponent={loadingMore ? <LoadingState /> : undefined}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons name="search-outline" size={64} color={Colors.border} />
-            <Text style={styles.emptyTitle}>Nenhum profissional encontrado</Text>
-            <Text style={styles.emptyDesc}>Tente ajustar os filtros ou buscar por outro serviço</Text>
-          </View>
+          loading ? (
+            <LoadingState />
+          ) : error ? (
+            <ErrorState message={error} onRetry={reload} />
+          ) : (
+            <EmptyState
+              title="Nenhum profissional encontrado"
+              description="Tente ajustar os filtros ou buscar por outro serviço"
+            />
+          )
         }
       />
 

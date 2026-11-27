@@ -1,8 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { Provider } from '../types';
+import { formatDistance, formatPriceFrom } from '../utils/format';
+import { Avatar } from './Avatar';
 import { StarRating } from './StarRating';
 
 type Props = {
@@ -15,7 +17,7 @@ export function ProviderCard({ provider, onPress, horizontal = false }: Props) {
   if (horizontal) {
     return (
       <TouchableOpacity style={styles.cardH} onPress={onPress} activeOpacity={0.85}>
-        <Image source={{ uri: provider.avatar }} style={styles.avatarH} />
+        <Avatar name={provider.name} uri={provider.avatar} size={64} style={styles.avatarH} />
         <View style={styles.infoH}>
           <View style={styles.nameRow}>
             <Text style={styles.name} numberOfLines={1}>{provider.name}</Text>
@@ -23,18 +25,24 @@ export function ProviderCard({ provider, onPress, horizontal = false }: Props) {
               <Ionicons name="checkmark-circle" size={16} color={Colors.primary} style={{ marginLeft: 4 }} />
             )}
           </View>
-          <Text style={styles.service} numberOfLines={1}>{provider.services[0]}</Text>
+          {provider.services[0] ? (
+            <Text style={styles.service} numberOfLines={1}>{provider.services[0]}</Text>
+          ) : null}
           <StarRating rating={provider.rating} reviewCount={provider.reviewCount} size={12} />
           <View style={styles.metaRow}>
-            <Ionicons name="location-outline" size={12} color={Colors.textSecondary} />
-            <Text style={styles.meta}>{provider.distance?.toFixed(1)} km</Text>
-            <Ionicons name="time-outline" size={12} color={Colors.textSecondary} style={{ marginLeft: 8 }} />
+            {provider.distance != null && (
+              <>
+                <Ionicons name="location-outline" size={12} color={Colors.textSecondary} />
+                <Text style={[styles.meta, { marginRight: 8 }]}>{formatDistance(provider.distance)}</Text>
+              </>
+            )}
+            <Ionicons name="time-outline" size={12} color={Colors.textSecondary} />
             <Text style={styles.meta}>{provider.responseTime}</Text>
           </View>
         </View>
         <View style={styles.priceBlock}>
-          <Text style={styles.priceLabel}>a partir de</Text>
-          <Text style={styles.price}>R${provider.priceRange.min}</Text>
+          {provider.priceRange.min > 0 && <Text style={styles.priceLabel}>a partir de</Text>}
+          <Text style={styles.price}>{formatPriceFrom(provider.priceRange.min)}</Text>
           {provider.available ? (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>Disponível</Text>
@@ -51,7 +59,7 @@ export function ProviderCard({ provider, onPress, horizontal = false }: Props) {
 
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.85}>
-      <Image source={{ uri: provider.avatar }} style={styles.avatar} />
+      <Avatar name={provider.name} uri={provider.avatar} size={64} style={styles.avatar} />
       {provider.verified && (
         <View style={styles.verifiedBadge}>
           <Ionicons name="checkmark-circle" size={18} color={Colors.primary} />
@@ -61,7 +69,7 @@ export function ProviderCard({ provider, onPress, horizontal = false }: Props) {
       <StarRating rating={provider.rating} size={12} showValue={false} />
       <Text style={styles.ratingText}>{provider.rating.toFixed(1)}</Text>
       <Text style={styles.jobsText}>{provider.completedJobs} serviços</Text>
-      <Text style={styles.priceSmall}>R${provider.priceRange.min}+</Text>
+      <Text style={styles.priceSmall}>{formatPriceFrom(provider.priceRange.min)}</Text>
     </TouchableOpacity>
   );
 }
@@ -81,9 +89,6 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
     marginBottom: 8,
   },
   verifiedBadge: {
@@ -131,9 +136,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   avatarH: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
     marginRight: 12,
   },
   infoH: {

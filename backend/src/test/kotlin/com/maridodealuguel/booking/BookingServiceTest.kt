@@ -1,0 +1,135 @@
+package com.maridodealuguel.booking
+
+import com.maridodealuguel.common.ApiException
+import com.maridodealuguel.provider.ProviderRepository
+import com.maridodealuguel.testing.Fixtures
+import com.maridodealuguel.user.UserRepository
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.data.domain.Page
+import org.springframework.http.HttpStatus
+import java.math.BigDecimal
+import java.util.Optional
+import java.util.UUID
+
+class BookingServiceTest {
+
+    private val bookingRepository = mockk<BookingRepository>()
+    private val userRepository = mockk<UserRepository>()
+    private val providerRepository = mockk<ProviderRepository>()
+    private val service = BookingService(bookingRepository, userRepository, providerRepository, mockk())
+
+    private fun givenBooking(status: BookingStatus): Booking {
+        val booking = Fixtures.booking(status = status)
+        every { bookingRepository.findById(booking.id) } returns Optional.of(booking)
+        every { bookingRepository.save(any()) } answers { firstArg() }
+        return booking
+    }
+
+    private fun update(booking: Booking, userId: UUID, status: BookingStatus, finalPrice: BigDecimal? = null) =
+        service.updateBookingStatus(booking.id, userId, UpdateBookingStatusRequest(status, finalPrice))
+
+    @Test
+    fun `prestador aceita pedido pendente`() {
+        val booking = givenBooking(BookingStatus.PENDING)
+
+        val result = update(booking, booking.provider.user.id, BookingStatus.CONFIRMED)
+
+        assertEquals(BookingStatus.CONFIRMED, result.status)
+    }
+
+    @Test
+    fun `cliente nao pode confirmar o proprio pedido (409)`() {
+        val booking = givenBooking(BookingStatus.PENDING)
+
+        val ex = assertThrows<ApiException> { update(booking, booking.client.id, BookingStatus.CONFIRMED) }
+
+        assertEquals(HttpStatus.CONFLICT, ex.status)
+        verify(exactly = 0) { bookingRepository.save(any()) }
+    }
+
+    @Test
+    fun `nao volta de concluido para pendente (409)`() {
+        val booking = givenBooking(BookingStatus.COMPLETED)
+
+        val ex = assertThrows<ApiException> { update(booking, booking.provider.user.id, BookingStatus.PENDING) }
+
+        assertEquals(HttpStatus.CONFLICT, ex.status)
+    }
+
+    @Test
+    fun `quem nao participa do agendamento recebe 403`() {
+        val booking = givenBooking(BookingStatus.PENDING)
+
+        val ex = assertThrows<ApiException> { update(booking, UUID.randomUUID(), BookingStatus.CANCELLED) }
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.status)
+    }
+
+    @Test
+    fun `concluir grava o preco final`() {
+        val booking = givenBooking(BookingStatus.IN_PROGRESS)
+
+        val result = update(booking, booking.provider.user.id, BookingStatus.COMPLETED, BigDecimal("180.00"))
+
+        assertEquals(BookingStatus.COMPLETED, result.status)
+        assertEquals(180.0, result.finalPrice)
+    }
+
+    @Test
+    fun `concluir sem preco final responde 400`() {
+        val booking = givenBooking(BookingStatus.IN_PROGRESS)
+
+        val ex = assertThrows<ApiException> { update(booking, booking.provider.user.id, BookingStatus.COMPLETED) }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.status)
+    }
+
+    @Test
+    fun `preco final fora da conclusao responde 400`() {
+        val booking = givenBooking(BookingStatus.PENDING)
+
+        val ex = assertThrows<ApiException> {
+            update(booking, booking.provider.user.id, BookingStatus.CONFIRMED, BigDecimal("10.00"))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.status)
+    }
+
+    @Test
+    fun `lista do prestador busca pelo id da tabela providers, nao pelo id do usuario`() {
+        val provider = Fixtures.provider()
+        every { providerRepository.findByUserId(provider.user.id) } returns provider
+        every { bookingRepository.findByProviderId(any(), any()) } returns Page.empty()
+
+        service.getBookingsByProvider(provider.user.id, null, 0, 20)
+
+        verify { bookingRepository.findByProviderId(provider.id, any()) }
+    }
+
+    @Test
+    fun `lista do prestador sem perfil responde 404`() {
+        every { providerRepository.findByUserId(any()) } returns null
+
+        val ex = assertThrows<ApiException> { service.getBookingsByProvider(UUID.randomUUID(), null, 0, 20) }
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.status)
+    }
+
+    @Test
+    fun `prestador nao agenda o proprio servico (400)`() {
+        val provider = Fixtures.provider()
+        every { userRepository.findById(provider.user.id) } returns Optional.of(provider.user)
+        every { providerRepository.findById(provider.id) } returns Optional.of(provider)
+
+        val ex = assertThrows<ApiException> {
+            service.createBooking(provider.user.id, CreateBookingRequest(providerId = provider.id, service = "x"))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.status)
+    }
+}

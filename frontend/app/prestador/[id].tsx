@@ -1,30 +1,47 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  SafeAreaView, Image,
+  SafeAreaView,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
-import { MOCK_PROVIDERS } from '../../src/constants/mock-providers';
 import { StarRating } from '../../src/components/StarRating';
+import { Avatar } from '../../src/components/Avatar';
+import { LoadingState } from '../../src/components/LoadingState';
+import { ErrorState } from '../../src/components/ErrorState';
 import { useBookingService } from '../../src/services/BookingService';
+import { useProviderService } from '../../src/services/ProviderService';
+import { errorMessage } from '../../src/services/errorMessage';
+import { formatDistance, formatPriceFrom } from '../../src/utils/format';
+import { Provider, Review } from '../../src/types';
 
 export default function PrestadorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { setPendingBooking } = useBookingService();
-  const provider = MOCK_PROVIDERS.find(p => p.id === id);
+  const { getCached, getProvider, getReviews } = useProviderService();
+  const [provider, setProvider] = useState<Provider | undefined>(() => getCached(id));
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<string | null>(null);
 
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const [p, r] = await Promise.all([getProvider(id), getReviews(id)]);
+      setProvider(p);
+      setReviews(r.items);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [id, getProvider, getReviews]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
   if (!provider) {
-    return (
-      <View style={styles.center}>
-        <Text>Profissional não encontrado.</Text>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={{ color: Colors.primary }}>Voltar</Text>
-        </TouchableOpacity>
-      </View>
-    );
+    return error ? <ErrorState message={error} onRetry={load} fullScreen /> : <LoadingState fullScreen />;
   }
 
   function handleAgendar() {
@@ -52,7 +69,7 @@ export default function PrestadorScreen() {
 
         <View style={styles.profileCard}>
           <View style={styles.avatarWrapper}>
-            <Image source={{ uri: provider.avatar }} style={styles.avatar} />
+            <Avatar name={provider.name} uri={provider.avatar} size={90} style={styles.avatar} />
             {provider.verified && (
               <View style={styles.verifiedBadge}>
                 <Ionicons name="checkmark-circle" size={22} color={Colors.primary} />
@@ -63,13 +80,12 @@ export default function PrestadorScreen() {
           <View style={styles.profileInfo}>
             <Text style={styles.name}>{provider.name}</Text>
             <StarRating rating={provider.rating} reviewCount={provider.reviewCount} size={14} />
-            <View style={styles.locationRow}>
-              <Ionicons name="location-outline" size={14} color={Colors.textSecondary} />
-              <Text style={styles.location}>{provider.address}</Text>
-              {provider.distance && (
-                <Text style={styles.distance}> · {provider.distance.toFixed(1)} km</Text>
-              )}
-            </View>
+            {provider.distance != null && (
+              <View style={styles.locationRow}>
+                <Ionicons name="location-outline" size={14} color={Colors.textSecondary} />
+                <Text style={styles.distance}>{formatDistance(provider.distance)} de você</Text>
+              </View>
+            )}
           </View>
 
           {/* Stats */}
@@ -85,7 +101,7 @@ export default function PrestadorScreen() {
             </View>
             <View style={styles.statDiv} />
             <View style={styles.stat}>
-              <Text style={styles.statValue}>R${provider.priceRange.min}+</Text>
+              <Text style={styles.statValue}>{formatPriceFrom(provider.priceRange.min)}</Text>
               <Text style={styles.statLabel}>A partir de</Text>
             </View>
           </View>
@@ -125,7 +141,7 @@ export default function PrestadorScreen() {
                   {service}
                 </Text>
               </View>
-              <Text style={styles.servicePrice}>R${provider.priceRange.min}+</Text>
+              <Text style={styles.servicePrice}>{formatPriceFrom(provider.priceRange.min)}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -139,7 +155,8 @@ export default function PrestadorScreen() {
               <Ionicons name="star" size={18} color="#F39C12" />
             </View>
           </View>
-          {provider.reviews.map(review => (
+          {reviews.length === 0 && <Text style={styles.bio}>Ainda sem avaliações.</Text>}
+          {reviews.map(review => (
             <View key={review.id} style={styles.reviewCard}>
               <View style={styles.reviewHeader}>
                 <View style={styles.reviewAvatar}>
@@ -147,7 +164,7 @@ export default function PrestadorScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.reviewName}>{review.clientName}</Text>
-                  <Text style={styles.reviewService}>{review.service}</Text>
+                  {review.service ? <Text style={styles.reviewService}>{review.service}</Text> : null}
                 </View>
                 <View>
                   <StarRating rating={review.rating} size={12} showValue={false} />
@@ -164,7 +181,7 @@ export default function PrestadorScreen() {
       <View style={styles.bottomBar}>
         <View>
           <Text style={styles.priceLabel}>A partir de</Text>
-          <Text style={styles.price}>R$ {provider.priceRange.min}</Text>
+          <Text style={styles.price}>{formatPriceFrom(provider.priceRange.min)}</Text>
         </View>
         <TouchableOpacity
           style={[styles.agendarBtn, (!provider.available || !selectedService) && styles.agendarBtnDisabled]}

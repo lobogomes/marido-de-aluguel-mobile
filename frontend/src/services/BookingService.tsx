@@ -1,12 +1,12 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
-import { Booking, NewBookingData } from '../types';
+import { Booking, NewBookingData, Provider } from '../types';
 import { MOCK_PROVIDERS } from '../constants/mock-providers';
 
 type BookingServiceType = {
   bookings: Booking[];
   pendingBooking: Partial<NewBookingData> | null;
   setPendingBooking: (data: Partial<NewBookingData> | null) => void;
-  createBooking: (data: NewBookingData) => Promise<Booking>;
+  createBooking: (data: NewBookingData, provider: Provider) => Promise<Booking>;
   payBooking: (bookingId: string, method: string) => Promise<void>;
   cancelBooking: (bookingId: string) => void;
 };
@@ -51,9 +51,9 @@ export function BookingServiceProvider({ children }: { children: React.ReactNode
   const [bookings, setBookings] = useState<Booking[]>(MOCK_BOOKINGS);
   const [pendingBooking, setPendingBooking] = useState<Partial<NewBookingData> | null>(null);
 
-  const createBooking = useCallback(async (data: NewBookingData): Promise<Booking> => {
+  // TODO(3.3): trocar por POST /bookings. O prestador já vem da API (ProviderService).
+  const createBooking = useCallback(async (data: NewBookingData, provider: Provider): Promise<Booking> => {
     await new Promise(r => setTimeout(r, 800));
-    const provider = MOCK_PROVIDERS.find(p => p.id === data.providerId)!;
     const booking: Booking = {
       id: `b${Date.now()}`,
       provider,

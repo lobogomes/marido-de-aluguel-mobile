@@ -265,7 +265,7 @@ it('lança ApiError com a mensagem do backend', async () => {
 | Base URL prod | `https://api.maridodealuguel.com.br/api` |
 | Swagger | `http://localhost:8080/swagger-ui/index.html` |
 | Auth | Header `Authorization: Bearer <accessToken>` |
-| Rotas públicas | `/auth/register`, `/oauth2/**`, `/categories`, `/payments/webhook` |
+| Rotas públicas | `/auth/register`, `/oauth2/**`, `/categories`, `GET /providers/**`, `/payments/webhook` |
 | Erro | `{ status, error, message, fieldErrors }` |
 | Paginação | Query `page` (0-based), `size`. Resposta `{ content, page, size, totalElements, totalPages, last }` |
 | Datas | `scheduledDate` = `"2026-12-01"`, `scheduledTime` = `"14:30:00"` |
@@ -301,10 +301,10 @@ Legenda: **API** = endpoint já existe · **BACK** = precisa implementar no back
 
 ### 3.0 Base (pré-requisito de todos)
 
-- [ ] FRONT — `tokenStorage`, `apiClient`, `ApiError` (seção 1)
-- [ ] FRONT — `EXPO_PUBLIC_API_URL` em `frontend/.env` + `.env.example`
-- [ ] FRONT — mapas de conversão de enums (seção 2)
-- [ ] FRONT — componentes reutilizáveis de carregando / erro / lista vazia em `src/components/`
+- [x] FRONT — `tokenStorage`, `apiClient`, `ApiError` (seção 1)
+- [x] FRONT — `EXPO_PUBLIC_API_URL` em `frontend/.env` + `.env.example`
+- [x] FRONT — mapas de conversão de enums (seção 2) — `src/services/api/enumMaps.ts`
+- [x] FRONT — componentes reutilizáveis de carregando / erro / lista vazia em `src/components/` (`LoadingState`, `ErrorState`, `EmptyState`, `Avatar`)
 
 ### 3.1 Autenticação e autorização — `AuthService` (OAuth2.0)
 
@@ -351,12 +351,13 @@ _Implementado em `feat/oauth2` com testes unitários. O aceite ponta a ponta (ap
 | Detalhe | `GET /providers/{id}` |
 | Avaliações | `GET /providers/{id}/reviews` |
 
-- [ ] FRONT — substituir `MOCK_PROVIDERS` em Home, Buscar, detalhe e novo agendamento
-- [ ] FRONT — substituir a lista fixa de `src/constants/categories.ts` por `GET /categories`
-- [ ] FRONT — pedir permissão de localização (`expo-location`, já instalado) e enviar `latitude`/`longitude`; sem permissão, buscar sem coordenadas
-- [ ] FRONT — paginação infinita na lista de Buscar
-- [ ] FRONT — avaliações reais na tela do prestador
-- [ ] BACK — decidir se `GET /providers/**` é público (CLAUDE.md diz que sim; o `SecurityConfig` exige login)
+- [x] FRONT — substituir `MOCK_PROVIDERS` em Home, Buscar, detalhe e novo agendamento (`ProviderService` + `useProviderSearch`; o mock segue só no `BookingService` até a 3.3)
+- [x] FRONT — substituir a lista fixa de `src/constants/categories.ts` por `GET /categories` (`CategoryService`)
+- [x] FRONT — pedir permissão de localização (`expo-location`, já instalado) e enviar `latitude`/`longitude`; sem permissão, buscar sem coordenadas (`LocationService`)
+- [x] FRONT — paginação infinita na lista de Buscar (+ puxar para atualizar)
+- [x] FRONT — avaliações reais na tela do prestador
+- [x] BACK — `GET /providers/**` é público, como diz o CLAUDE.md
+- [ ] BACK — busca por texto (hoje o filtro de texto e a ordenação valem só para os itens já carregados) e ordenação por distância no servidor
 
 **Aceite:** com localização liberada, Home mostra prestadores próximos ordenados; filtro por categoria funciona.
 

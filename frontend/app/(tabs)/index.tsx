@@ -7,23 +7,25 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
 import { useAuthService } from '../../src/services/AuthService';
-import { SERVICE_CATEGORIES } from '../../src/constants/categories';
-import { MOCK_PROVIDERS } from '../../src/constants/mock-providers';
 import { ProviderCard } from '../../src/components/ProviderCard';
 import { CategoryCard } from '../../src/components/CategoryCard';
+import { LoadingState } from '../../src/components/LoadingState';
+import { ErrorState } from '../../src/components/ErrorState';
+import { EmptyState } from '../../src/components/EmptyState';
+import { useCategoryService } from '../../src/services/CategoryService';
+import { useLocationService } from '../../src/services/LocationService';
+import { useProviderSearch } from '../../src/services/useProviderSearch';
+import { sortProviders } from '../../src/utils/providerFilters';
 
 export default function HomeScreen() {
   const { user } = useAuthService();
   const [search, setSearch] = useState('');
+  const { categories, error: categoriesError, reload: reloadCategories } = useCategoryService();
+  const { city, coords } = useLocationService();
+  const { providers, loading, error, reload } = useProviderSearch({ radiusKm: 50 });
 
-  const topProviders = [...MOCK_PROVIDERS]
-    .filter(p => p.available)
-    .sort((a, b) => b.rating - a.rating)
-    .slice(0, 5);
-
-  const nearbyProviders = [...MOCK_PROVIDERS]
-    .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))
-    .slice(0, 5);
+  const topProviders = sortProviders(providers.filter(p => p.available), 'avaliacao').slice(0, 5);
+  const nearbyProviders = (coords ? sortProviders(providers, 'distancia') : providers).slice(0, 5);
 
   function handleSearch() {
     if (search.trim()) {
@@ -43,7 +45,7 @@ export default function HomeScreen() {
             <Text style={styles.greeting}>Olá, {user?.name?.split(' ')[0]}!</Text>
             <View style={styles.locationRow}>
               <Ionicons name="location" size={14} color="rgba(255,255,255,0.9)" />
-              <Text style={styles.location}>{user?.city ?? 'São Paulo, SP'}</Text>
+              <Text style={styles.location}>{city ?? user?.city ?? 'Localização desativada'}</Text>
             </View>
           </View>
           <TouchableOpacity style={styles.notifBtn}>
@@ -83,8 +85,9 @@ export default function HomeScreen() {
               <Text style={styles.seeAll}>Ver todas</Text>
             </TouchableOpacity>
           </View>
+          {categoriesError && <ErrorState message={categoriesError} onRetry={reloadCategories} />}
           <FlatList
-            data={SERVICE_CATEGORIES}
+            data={categories}
             keyExtractor={i => i.id}
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -102,6 +105,11 @@ export default function HomeScreen() {
               <Text style={styles.seeAll}>Ver todos</Text>
             </TouchableOpacity>
           </View>
+          {loading && <LoadingState />}
+          {error && <ErrorState message={error} onRetry={reload} />}
+          {!loading && !error && providers.length === 0 && (
+            <EmptyState title="Nenhum profissional por perto" description="Tente buscar em outra categoria." />
+          )}
           <FlatList
             data={topProviders}
             keyExtractor={i => i.id}
@@ -119,7 +127,7 @@ export default function HomeScreen() {
 
         <View style={[styles.section, { marginBottom: 24 }]}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Perto de você</Text>
+            <Text style={styles.sectionTitle}>{coords ? 'Perto de você' : 'Profissionais'}</Text>
             <TouchableOpacity onPress={() => router.push({ pathname: '/(tabs)/buscar', params: { sort: 'distancia' } })}>
               <Text style={styles.seeAll}>Ver todos</Text>
             </TouchableOpacity>

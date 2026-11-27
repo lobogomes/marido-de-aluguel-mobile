@@ -13,20 +13,23 @@ export type Review = {
   rating: number;
   comment: string;
   date: string;
-  service: string;
+  service?: string;
 };
+
+export type Coordinates = { lat: number; lng: number };
 
 export type Provider = {
   id: string;
   name: string;
-  avatar: string;
+  avatar?: string;
   rating: number;
   reviewCount: number;
   services: string[];
   serviceCategories: string[];
-  location: { lat: number; lng: number };
-  address: string;
-  city: string;
+  location?: Coordinates;
+  address?: string;
+  city?: string;
+  /** Em km, calculada a partir da localização do usuário. */
   distance?: number;
   bio: string;
   priceRange: { min: number; max: number };
@@ -34,8 +37,9 @@ export type Provider = {
   completedJobs: number;
   verified: boolean;
   available: boolean;
-  phone: string;
-  reviews: Review[];
+  phone?: string;
+  /** Só vem preenchido nos mocks; na API as avaliações são paginadas à parte. */
+  reviews?: Review[];
 };
 
 export type UrgencyLevel = 'normal' | 'urgente' | 'emergencia';
@@ -106,9 +110,83 @@ export type NewBookingData = {
   estimatedPrice: number;
 };
 
+/** Página carregada de uma lista paginada, já no formato do app. */
+export type Page<T> = {
+  items: T[];
+  page: number;
+  totalItems: number;
+  hasMore: boolean;
+};
+
+export type ProviderSearchParams = {
+  categoryId?: string | null;
+  coords?: Coordinates | null;
+  radiusKm?: number;
+  page?: number;
+  size?: number;
+};
+
 // ---- API (formato do backend) ----
 
 export type ApiUserType = 'CLIENT' | 'PROVIDER';
+export type ApiBookingStatus = 'PENDING' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+export type ApiUrgencyLevel = 'NORMAL' | 'URGENT' | 'EMERGENCY';
+export type ApiPaymentMethod = 'PIX' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'BOLETO';
+
+/** Resposta paginada do backend (`PageResponse`). */
+export type ApiPage<T> = {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  last: boolean;
+};
+
+export type ApiCategory = {
+  id: number;
+  name: string;
+  icon: string;
+  color: string;
+  description: string | null;
+};
+
+export type ApiProviderService = {
+  id: number;
+  categoryId: number;
+  categoryName: string;
+  serviceName: string;
+  priceMin: number | null;
+  priceMax: number | null;
+};
+
+/** Resposta de `GET /providers` e `GET /providers/{id}`. */
+export type ApiProvider = {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  responseTime: string | null;
+  completedJobs: number;
+  verified: boolean;
+  available: boolean;
+  rating: number;
+  reviewCount: number;
+  latitude: number | null;
+  longitude: number | null;
+  services: ApiProviderService[];
+};
+
+export type ApiReview = {
+  id: string;
+  bookingId: string;
+  clientId: string;
+  clientName: string;
+  providerId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+};
 
 /** Resposta de `GET /users/me`. */
 export type ApiUserProfile = {

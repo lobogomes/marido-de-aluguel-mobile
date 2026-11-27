@@ -393,12 +393,12 @@ Decisão de produto: o cliente **paga depois** do serviço concluído.
 
 | Ação | Endpoint |
 |---|---|
-| Iniciar pagamento | `POST /payments` `{ bookingId, method }` |
+| Iniciar pagamento | `POST /payments` `{ bookingId, method }` (o valor é o `finalPrice`, calculado no servidor) |
 | Consultar | `GET /payments/booking/{bookingId}` |
 
 - [ ] BACK — integrar Mercado Pago (TODOs em `PaymentService.kt`): Pix com QR + copia e cola; cartão via Checkout Pro
 - [ ] BACK — split marketplace: repasse ao prestador + comissão da plataforma (5%)
-- [ ] BACK — só permitir pagamento de agendamento `COMPLETED`; aprovação não deve mudar o status para `CONFIRMED`
+- [x] BACK — só permitir pagamento de agendamento `COMPLETED`; aprovação não deve mudar o status para `CONFIRMED`
 - [ ] FRONT — remover cartões fictícios; exibir QR Pix / abrir Checkout Pro
 - [ ] FRONT — consultar o status do pagamento até aprovar (polling) e mostrar confirmação
 - [ ] FRONT — botão "Pagar" só aparece em agendamentos concluídos e não pagos
@@ -439,9 +439,11 @@ Decisão de produto: o cliente **paga depois** do serviço concluído.
 
 Resolver antes de liberar pagamento real.
 
-- [ ] **Webhook aceita qualquer coisa:** `/payments/webhook` é público e aprova o pagamento sem validar a assinatura nem consultar o Mercado Pago. Validar `x-signature` e buscar o status real na API do MP.
-- [ ] **Valor vem do app:** `CreatePaymentRequest.amount` é enviado pelo cliente. O backend deve calcular a partir de `finalPrice` do agendamento.
-- [ ] **Status sem regra:** `PATCH /bookings/{id}/status` deixa cliente ou prestador ir para qualquer status. Definir as transições:
+- [x] **Webhook aceita qualquer coisa:** agora valida `x-signature` (HMAC-SHA256 com `MP_WEBHOOK_SECRET`; sem segredo, recusa tudo com `401`) e busca o status e o valor reais em `GET /v1/payments/{id}` do MP. Valor divergente não aprova.
+- [x] **Valor vem do app:** `amount` saiu de `CreatePaymentRequest`; o backend usa o `finalPrice` do agendamento.
+- [x] **Consulta sem dono:** `GET /payments/booking/{id}` só responde ao cliente ou ao prestador do agendamento (`403` para os demais).
+- [x] **Lista do prestador:** `GET /bookings/provider` buscava pelo id do usuário em vez do id do perfil de prestador; corrigido (sem perfil → `404`).
+- [x] **Status sem regra:** `PATCH /bookings/{id}/status` segue a tabela abaixo (`BookingStatusPolicy`). `finalPrice` é obrigatório (> 0) ao concluir e recusado (`400`) nas outras transições. Prestador não agenda o próprio serviço.
 
 | De | Para | Quem |
 |---|---|---|

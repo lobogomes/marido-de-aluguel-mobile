@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -77,11 +77,17 @@ export default function ServicosScreen() {
           <Text style={styles.bio}>{profile.bio || 'Sem descrição. Conte aos clientes o que você faz.'}</Text>
           <View style={styles.row}>
             <Ionicons
-              name={profile.available ? 'checkmark-circle' : 'pause-circle'}
+              name={profile.acceptingBookings ? 'checkmark-circle' : profile.available ? 'alert-circle' : 'pause-circle'}
               size={16}
-              color={profile.available ? Colors.success : Colors.textLight}
+              color={profile.acceptingBookings ? Colors.success : profile.available ? Colors.warning : Colors.textLight}
             />
-            <Text style={styles.meta}>{profile.available ? 'Recebendo pedidos' : 'Pausado: não aparece na busca'}</Text>
+            <Text style={styles.meta}>
+              {profile.acceptingBookings
+                ? 'Aparecendo na busca e recebendo pedidos'
+                : profile.available
+                  ? 'Fora da busca até conectar o Mercado Pago (abaixo)'
+                  : 'Pausado: não aparece na busca'}
+            </Text>
           </View>
           <View style={styles.row}>
             <Ionicons name="location-outline" size={16} color={profile.location ? Colors.success : Colors.warning} />
@@ -138,6 +144,15 @@ export default function ServicosScreen() {
 /** Conta Mercado Pago do prestador; só monta com o perfil criado (a API responde 404 sem ele). */
 function ReceivingSection() {
   const seller = useSellerAccount();
+  const { reload } = useProviderProfileService();
+  const connected = seller.account?.connected;
+  const previous = useRef(connected);
+
+  // Conectar ou desconectar muda `acceptingBookings` do perfil (aparecer ou não na busca).
+  useEffect(() => {
+    if (previous.current !== undefined && connected !== undefined && previous.current !== connected) reload();
+    previous.current = connected;
+  }, [connected, reload]);
 
   async function handleDisconnect() {
     const confirmed = await confirmAction({

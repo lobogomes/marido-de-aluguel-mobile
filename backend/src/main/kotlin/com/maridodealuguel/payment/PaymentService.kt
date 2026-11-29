@@ -19,10 +19,10 @@ import java.util.UUID
 
 /** O valor não vem do app: é sempre o `finalPrice` do agendamento concluído. */
 data class CreatePaymentRequest(
-    @field:NotNull(message = "Booking ID is required")
+    @field:NotNull(message = "Informe o agendamento.")
     val bookingId: UUID,
     /** `PIX` gera QR no app; `CREDIT_CARD`/`DEBIT_CARD` abrem o Checkout Pro. */
-    @field:NotNull(message = "Payment method is required")
+    @field:NotNull(message = "Escolha a forma de pagamento.")
     val method: PaymentMethod
 )
 
@@ -84,36 +84,36 @@ class PaymentService(
     @Transactional
     fun createPayment(userId: UUID, request: CreatePaymentRequest): PaymentResponse {
         val booking = bookingRepository.findById(request.bookingId)
-            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Booking not found") }
+            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Agendamento não encontrado.") }
 
         if (booking.client.id != userId) {
-            throw ApiException(HttpStatus.FORBIDDEN, "Only the client can create a payment")
+            throw ApiException(HttpStatus.FORBIDDEN, "Só o cliente do agendamento pode pagar.")
         }
 
         // Pagamento só depois do serviço concluído (decisão de produto: paga depois).
         if (booking.status != BookingStatus.COMPLETED) {
-            throw ApiException(HttpStatus.CONFLICT, "Only completed bookings can be paid")
+            throw ApiException(HttpStatus.CONFLICT, "O pagamento só é liberado depois que o serviço for concluído.")
         }
 
         val amount = booking.finalPrice
-            ?: throw ApiException(HttpStatus.CONFLICT, "Booking has no final price")
+            ?: throw ApiException(HttpStatus.CONFLICT, "O agendamento ainda não tem valor final.")
 
         if (request.method == PaymentMethod.BOLETO) {
-            throw ApiException(HttpStatus.BAD_REQUEST, "Payment method not supported")
+            throw ApiException(HttpStatus.BAD_REQUEST, "Forma de pagamento não aceita.")
         }
 
         val sellerToken = sellerAccounts.accessTokenFor(booking.provider.id)
-            ?: throw ApiException(HttpStatus.CONFLICT, "Provider cannot receive payments yet")
+            ?: throw ApiException(HttpStatus.CONFLICT, "Este profissional ainda não pode receber pagamentos.")
 
         val now = LocalDateTime.now(clock)
         val existing = paymentRepository.findByBookingId(booking.id)
         if (existing != null) {
             if (existing.status == PaymentStatus.APPROVED) {
-                throw ApiException(HttpStatus.CONFLICT, "Booking is already paid")
+                throw ApiException(HttpStatus.CONFLICT, "Este agendamento já está pago.")
             }
             if (existing.isReusable(request.method, now)) return existing.toResponse()
             if (existing.status == PaymentStatus.PENDING && closePendingPix(existing, sellerToken)) {
-                throw ApiException(HttpStatus.CONFLICT, "Booking is already paid")
+                throw ApiException(HttpStatus.CONFLICT, "Este agendamento já está pago.")
             }
         }
 
@@ -163,7 +163,7 @@ class PaymentService(
     @Transactional
     fun processWebhook(request: WebhookRequest) {
         if (!signatureVerifier.isValid(request.signature, request.requestId, request.dataId)) {
-            throw ApiException(HttpStatus.UNAUTHORIZED, "Invalid webhook signature")
+            throw ApiException(HttpStatus.UNAUTHORIZED, "Assinatura do webhook inválida.")
         }
 
         if (request.type != null && request.type != "payment") return
@@ -218,11 +218,11 @@ class PaymentService(
 
     fun getPaymentByBookingId(bookingId: UUID, userId: UUID): PaymentResponse {
         val payment = paymentRepository.findByBookingId(bookingId)
-            ?: throw ApiException(HttpStatus.NOT_FOUND, "Payment not found")
+            ?: throw ApiException(HttpStatus.NOT_FOUND, "Pagamento não encontrado.")
 
         val booking = payment.booking
         if (booking.client.id != userId && booking.provider.user.id != userId) {
-            throw ApiException(HttpStatus.FORBIDDEN, "Access denied")
+            throw ApiException(HttpStatus.FORBIDDEN, "Você não tem permissão para fazer isso.")
         }
 
         return payment.toResponse()

@@ -54,7 +54,7 @@ class SellerAccountService(
     /** URL da tela de autorização do Mercado Pago, com `state` cifrado e com validade. */
     fun authorizationUrl(userId: UUID): ConnectUrlResponse {
         if (!properties.oauthConfigured) {
-            throw ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Mercado Pago is not configured yet")
+            throw ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Os pagamentos ainda estão sendo configurados. Tente mais tarde.")
         }
         val provider = findProvider(userId)
         val expires = LocalDateTime.now(clock).plus(STATE_TTL)
@@ -76,12 +76,12 @@ class SellerAccountService(
     @Transactional
     fun handleCallback(code: String?, state: String?) {
         if (code.isNullOrBlank() || state.isNullOrBlank()) {
-            throw ApiException(HttpStatus.BAD_REQUEST, "Missing code or state")
+            throw ApiException(HttpStatus.BAD_REQUEST, "Link inválido. Tente conectar de novo.")
         }
         val providerId = parseState(state)
-            ?: throw ApiException(HttpStatus.BAD_REQUEST, "Invalid or expired state")
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "Link inválido ou expirado. Tente conectar de novo.")
         if (!providerRepository.existsById(providerId)) {
-            throw ApiException(HttpStatus.BAD_REQUEST, "Invalid or expired state")
+            throw ApiException(HttpStatus.BAD_REQUEST, "Link inválido ou expirado. Tente conectar de novo.")
         }
 
         val tokens = oauthGateway.exchangeCode(code, properties.oauthRedirectUri)
@@ -157,7 +157,7 @@ class SellerAccountService(
 
     private fun findProvider(userId: UUID): Provider =
         providerRepository.findByUserId(userId)
-            ?: throw ApiException(HttpStatus.NOT_FOUND, "Provider profile not found")
+            ?: throw ApiException(HttpStatus.NOT_FOUND, "Complete seu perfil de profissional primeiro.")
 
     private companion object {
         val STATE_TTL: Duration = Duration.ofMinutes(15)

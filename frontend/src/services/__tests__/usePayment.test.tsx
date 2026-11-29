@@ -72,7 +72,7 @@ describe('usePayment', () => {
 
   it('erro ao iniciar mostra a mensagem e devolve null', async () => {
     api.getByBooking.mockResolvedValue(null);
-    api.start.mockRejectedValue(new ApiError(409, 'Provider cannot receive payments yet'));
+    api.start.mockRejectedValue(new ApiError(409, 'Este profissional ainda não pode receber pagamentos.'));
 
     const { result } = await renderHook(() => usePayment('b1'), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -81,6 +81,6 @@ describe('usePayment', () => {
     await act(async () => { started = await result.current.start('pix'); });
 
     expect(started).toBeNull();
-    expect(result.current.error).toBe('Provider cannot receive payments yet');
+    expect(result.current.error).toBe('Este profissional ainda não pode receber pagamentos.');
   });
 });

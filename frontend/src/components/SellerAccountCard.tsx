@@ -35,10 +35,10 @@ export function SellerAccountCard({ account, loading, busy, error, connect, onDi
         <>
           <View style={styles.row}>
             <Ionicons name="alert-circle" size={18} color={Colors.warning} />
-            <Text style={styles.text}>Conecte sua conta do Mercado Pago para receber pelos serviços.</Text>
+            <Text style={styles.text}>Você ainda não aparece na busca dos clientes.</Text>
           </View>
           <Text style={styles.meta}>
-            Sem ela, o cliente não consegue pagar os serviços que você concluir.
+            Conecte sua conta do Mercado Pago para receber pedidos: os pagamentos caem direto nela.
           </Text>
           {account?.configured === false ? (
             <Text style={styles.meta}>Os pagamentos ainda estão sendo configurados pela plataforma.</Text>

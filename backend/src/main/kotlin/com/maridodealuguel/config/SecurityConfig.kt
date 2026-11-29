@@ -67,7 +67,8 @@ class SecurityConfig {
                     .requestMatchers("/error").permitAll()
                     .anyRequest().authenticated()
             }
-            .formLogin(Customizer.withDefaults())
+            // Página própria em português (LoginPageController); o POST /login continua sendo do Spring.
+            .formLogin { it.loginPage("/login").permitAll() }
 
         return http.build()
     }

@@ -37,6 +37,8 @@ export type Provider = {
   completedJobs: number;
   verified: boolean;
   available: boolean;
+  /** Disponível e com conta Mercado Pago conectada: só assim dá para agendar. */
+  acceptingBookings: boolean;
   phone?: string;
   /** Serviços com categoria e preço (`services` traz só os nomes). */
   offers: ProviderOffer[];
@@ -235,6 +237,7 @@ export type ApiProvider = {
   completedJobs: number;
   verified: boolean;
   available: boolean;
+  acceptingBookings: boolean;
   rating: number;
   reviewCount: number;
   latitude: number | null;

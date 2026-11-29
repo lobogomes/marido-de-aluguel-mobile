@@ -12,7 +12,7 @@ import org.springframework.data.domain.Pageable
 class ProviderServiceTest {
 
     private val providerRepository = mockk<ProviderRepository>()
-    private val service = ProviderService(providerRepository, mockk(), mockk<ReviewRepository>())
+    private val service = ProviderService(providerRepository, mockk(), mockk<ReviewRepository>(), mockk<PaymentReadiness>())
 
     @Test
     fun `busca por distancia quando latitude, longitude e raio sao informados`() {

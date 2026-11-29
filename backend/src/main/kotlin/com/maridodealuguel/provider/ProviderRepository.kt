@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 import java.util.UUID
 
+// A busca só traz quem pode receber: disponível e com conta Mercado Pago conectada (SellerAccount).
 @Repository
 interface ProviderRepository : JpaRepository<Provider, UUID> {
 
@@ -21,6 +22,7 @@ interface ProviderRepository : JpaRepository<Provider, UUID> {
             SELECT ps FROM ProviderServiceEntity ps
             WHERE ps.provider = p AND ps.category.id = :categoryId
         ))
+        AND EXISTS (SELECT sa FROM SellerAccount sa WHERE sa.providerId = p.id)
     """,
     countQuery = """
         SELECT COUNT(p) FROM Provider p
@@ -29,6 +31,7 @@ interface ProviderRepository : JpaRepository<Provider, UUID> {
             SELECT ps FROM ProviderServiceEntity ps
             WHERE ps.provider = p AND ps.category.id = :categoryId
         ))
+        AND EXISTS (SELECT sa FROM SellerAccount sa WHERE sa.providerId = p.id)
     """)
     fun findAvailableProviders(
         @Param("categoryId") categoryId: Int?,
@@ -45,6 +48,7 @@ interface ProviderRepository : JpaRepository<Provider, UUID> {
             SELECT ps FROM ProviderServiceEntity ps
             WHERE ps.provider = p AND ps.category.id = :categoryId
         ))
+        AND EXISTS (SELECT sa FROM SellerAccount sa WHERE sa.providerId = p.id)
         AND (
             6371 * acos(
                 cos(radians(:latitude)) * cos(radians(p.latitude))
@@ -60,6 +64,7 @@ interface ProviderRepository : JpaRepository<Provider, UUID> {
             SELECT ps FROM ProviderServiceEntity ps
             WHERE ps.provider = p AND ps.category.id = :categoryId
         ))
+        AND EXISTS (SELECT sa FROM SellerAccount sa WHERE sa.providerId = p.id)
         AND (
             6371 * acos(
                 cos(radians(:latitude)) * cos(radians(p.latitude))

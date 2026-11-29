@@ -5,6 +5,7 @@ import com.maridodealuguel.common.ApiException
 import com.maridodealuguel.common.PageResponse
 import com.maridodealuguel.payment.PaymentRepository
 import com.maridodealuguel.payment.PaymentStatus
+import com.maridodealuguel.provider.PaymentReadiness
 import com.maridodealuguel.provider.ProviderRepository
 import com.maridodealuguel.user.UserRepository
 import jakarta.validation.constraints.NotBlank
@@ -21,10 +22,10 @@ import java.time.LocalTime
 import java.util.UUID
 
 data class CreateBookingRequest(
-    @field:NotNull(message = "Provider ID is required")
+    @field:NotNull(message = "Informe o profissional.")
     val providerId: UUID,
     val categoryId: Int? = null,
-    @field:NotBlank(message = "Service description is required")
+    @field:NotBlank(message = "Informe o serviço.")
     val service: String,
     val urgency: UrgencyLevel = UrgencyLevel.NORMAL,
     val scheduledDate: LocalDate? = null,
@@ -72,19 +73,25 @@ class BookingService(
     private val userRepository: UserRepository,
     private val providerRepository: ProviderRepository,
     private val categoryRepository: ServiceCategoryRepository,
-    private val paymentRepository: PaymentRepository
+    private val paymentRepository: PaymentRepository,
+    private val paymentReadiness: PaymentReadiness
 ) {
 
     @Transactional
     fun createBooking(clientId: UUID, request: CreateBookingRequest): BookingResponse {
         val client = userRepository.findById(clientId)
-            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Client not found") }
+            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Cliente não encontrado.") }
 
         val provider = providerRepository.findById(request.providerId)
-            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Provider not found") }
+            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Profissional não encontrado.") }
 
         if (provider.user.id == clientId) {
-            throw ApiException(HttpStatus.BAD_REQUEST, "You cannot book your own service")
+            throw ApiException(HttpStatus.BAD_REQUEST, "Você não pode agendar o seu próprio serviço.")
+        }
+
+        // Sem conta Mercado Pago o prestador não teria como receber depois do serviço.
+        if (!provider.available || !paymentReadiness.isReady(provider.id)) {
+            throw ApiException(HttpStatus.CONFLICT, "Este profissional não está recebendo agendamentos no momento.")
         }
 
         val category = request.categoryId?.let {
@@ -112,10 +119,10 @@ class BookingService(
 
     fun getBookingById(bookingId: UUID, userId: UUID): BookingResponse {
         val booking = bookingRepository.findById(bookingId)
-            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Booking not found") }
+            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Agendamento não encontrado.") }
 
         if (booking.client.id != userId && booking.provider.user.id != userId) {
-            throw ApiException(HttpStatus.FORBIDDEN, "Access denied")
+            throw ApiException(HttpStatus.FORBIDDEN, "Você não tem permissão para fazer isso.")
         }
 
         return booking.toResponse(paid = isPaid(booking.id))
@@ -135,7 +142,7 @@ class BookingService(
     /** [providerUserId] é o id do usuário logado (claim `sub`), não o id da tabela `providers`. */
     fun getBookingsByProvider(providerUserId: UUID, statuses: List<BookingStatus>?, page: Int, size: Int): PageResponse<BookingResponse> {
         val providerId = providerRepository.findByUserId(providerUserId)?.id
-            ?: throw ApiException(HttpStatus.NOT_FOUND, "Provider profile not found")
+            ?: throw ApiException(HttpStatus.NOT_FOUND, "Complete seu perfil de profissional primeiro.")
         val pageable = newestFirst(page, size)
         val bookings = if (statuses.isNullOrEmpty()) {
             bookingRepository.findByProviderId(providerId, pageable)
@@ -170,12 +177,12 @@ class BookingService(
     @Transactional
     fun updateBookingStatus(bookingId: UUID, userId: UUID, request: UpdateBookingStatusRequest): BookingResponse {
         val booking = bookingRepository.findById(bookingId)
-            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Booking not found") }
+            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Agendamento não encontrado.") }
 
         val actor = when (userId) {
             booking.provider.user.id -> BookingActor.PROVIDER
             booking.client.id -> BookingActor.CLIENT
-            else -> throw ApiException(HttpStatus.FORBIDDEN, "Access denied")
+            else -> throw ApiException(HttpStatus.FORBIDDEN, "Você não tem permissão para fazer isso.")
         }
 
         if (!BookingStatusPolicy.isAllowed(booking.status, request.status, actor)) {
@@ -188,11 +195,11 @@ class BookingService(
         if (request.status == BookingStatus.COMPLETED) {
             val finalPrice = request.finalPrice
             if (finalPrice == null || finalPrice <= BigDecimal.ZERO) {
-                throw ApiException(HttpStatus.BAD_REQUEST, "Final price is required to complete the booking")
+                throw ApiException(HttpStatus.BAD_REQUEST, "Informe o valor final para concluir o serviço.")
             }
             booking.finalPrice = finalPrice
         } else if (request.finalPrice != null) {
-            throw ApiException(HttpStatus.BAD_REQUEST, "Final price can only be set when completing the booking")
+            throw ApiException(HttpStatus.BAD_REQUEST, "O valor final só pode ser informado ao concluir o serviço.")
         }
 
         booking.status = request.status

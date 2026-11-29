@@ -14,6 +14,10 @@ App mobile + web para agendamento de serviços domésticos. Produto comercial.
 
 ## Regras Obrigatórias
 
+### Mensagens ao usuário
+- Toda mensagem que pode chegar ao usuário é em **português**: `ApiException`, validações (`message = "..."`), páginas HTML do backend e textos do app
+- Detalhes técnicos (stack trace, SQL, texto de exceção) só no log, nunca na resposta — o `GlobalExceptionHandler` já garante isso no 500
+
 ### Nomenclatura
 - No frontend, usar **Service** (nunca "Store"). Ex: `AuthService`, `BookingService`
 - Hooks de acesso: `useAuthService()`, `useBookingService()` (nunca `useAuth`, `useBooking`)

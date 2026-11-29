@@ -70,13 +70,13 @@ describe('apiRequest', () => {
 
   it('erro de validação expõe message e fieldErrors da API', async () => {
     fetchMock.mockResolvedValue(
-      json(400, { message: 'One or more fields are invalid', fieldErrors: { email: 'Invalid email format' } }),
+      json(400, { message: 'Confira os campos destacados.', fieldErrors: { email: 'E-mail inválido.' } }),
     );
 
     await expect(apiRequest('/auth/register', { method: 'POST', auth: false, body: {} })).rejects.toMatchObject({
       status: 400,
-      message: 'One or more fields are invalid',
-      fieldErrors: { email: 'Invalid email format' },
+      message: 'Confira os campos destacados.',
+      fieldErrors: { email: 'E-mail inválido.' },
     });
   });
 
@@ -92,5 +92,15 @@ describe('apiRequest', () => {
     await apiRequest('/providers', { query: { page: 0, categoryId: undefined, q: 'a b' } });
 
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/providers\?page=0&q=a%20b$/);
+  });
+});
+
+describe('fallbackMessage', () => {
+  it('sem mensagem do servidor, mostra um texto em português conforme o status', () => {
+    const { fallbackMessage } = jest.requireActual('../apiClient');
+    expect(fallbackMessage(401)).toBe('Sua sessão expirou. Entre novamente.');
+    expect(fallbackMessage(403)).toBe('Você não tem permissão para fazer isso.');
+    expect(fallbackMessage(502)).toBe('O servidor está com problemas. Tente novamente em instantes.');
+    expect(fallbackMessage(418)).toBe('Não foi possível concluir a operação. Tente novamente.');
   });
 });

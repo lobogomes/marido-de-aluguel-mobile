@@ -47,6 +47,7 @@ export function providerFromApi(p: ApiProvider, userCoords?: Coordinates | null)
     completedJobs: p.completedJobs,
     verified: p.verified,
     available: p.available,
+    acceptingBookings: p.acceptingBookings,
     ...summarizeOffers(p.services.map(offerFromApi)),
   };
 }

@@ -419,7 +419,7 @@ Como funciona o split:
 - [x] FRONT — botão "Pagar" só aparece em agendamentos concluídos e não pagos (`canPay`)
 - [x] FRONT — prestador conecta a conta em Serviços → Recebimentos; aviso em Pedidos enquanto não conectar
 - [ ] BACK — estorno (refund) e tratamento de chargeback
-- [ ] PRODUTO — esconder da busca quem não conectou a conta? Hoje o cliente agenda e só descobre na hora de pagar (`409`)
+- [x] PRODUTO — quem não conectou a conta não aparece na busca e não recebe agendamento (`409`); o detalhe mostra "Indisponível no momento" (`acceptingBookings`). O prestador é avisado em Pedidos e Serviços
 
 **Aceite:** pagamento Pix em sandbox do Mercado Pago muda o status para aprovado no app.
 
@@ -472,6 +472,17 @@ _Implementado em `feat/payments-split` com testes unitários (backend: gateway c
 ### 3.9 Upload de foto
 
 - [ ] BACK/FRONT — foto de perfil (usuário e prestador) via Firebase Storage; salvar a URL em `avatarUrl`
+
+---
+
+### 3.10 Mensagens de erro em português
+
+- [x] BACK — toda `message` de erro e de validação em português (o app mostra direto ao usuário)
+- [x] BACK — `GlobalExceptionHandler`: JSON inválido, parâmetro inválido, rota inexistente → 400/404 com texto em português; erro inesperado → 500 genérico (detalhe só no log, nunca na resposta)
+- [x] BACK — tela de login do OAuth em português (`LoginPageController`), no lugar da página padrão do Spring
+- [x] FRONT — sem `message` do servidor (ex.: 401 do filtro, 502 de proxy), `fallbackMessage(status)` em português
+
+Regra: mensagem nova no backend já nasce em português.
 
 ---
 

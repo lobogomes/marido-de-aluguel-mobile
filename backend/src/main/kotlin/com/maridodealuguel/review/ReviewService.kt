@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 data class CreateReviewRequest(
-    @field:NotNull(message = "Booking ID is required")
+    @field:NotNull(message = "Informe o agendamento.")
     val bookingId: UUID,
     @field:Min(1) @field:Max(5)
     val rating: Int,
@@ -46,22 +46,22 @@ class ReviewService(
     @Transactional
     fun createReview(clientId: UUID, request: CreateReviewRequest): ReviewResponse {
         val booking = bookingRepository.findById(request.bookingId)
-            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Booking not found") }
+            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Agendamento não encontrado.") }
 
         if (booking.client.id != clientId) {
-            throw ApiException(HttpStatus.FORBIDDEN, "Only the client can review a booking")
+            throw ApiException(HttpStatus.FORBIDDEN, "Só o cliente do agendamento pode avaliar.")
         }
 
         if (booking.status != BookingStatus.COMPLETED) {
-            throw ApiException(HttpStatus.BAD_REQUEST, "Can only review completed bookings")
+            throw ApiException(HttpStatus.BAD_REQUEST, "Só é possível avaliar serviços concluídos.")
         }
 
         if (reviewRepository.findByBookingId(request.bookingId) != null) {
-            throw ApiException(HttpStatus.CONFLICT, "Review already exists for this booking")
+            throw ApiException(HttpStatus.CONFLICT, "Este agendamento já foi avaliado.")
         }
 
         val client = userRepository.findById(clientId)
-            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Client not found") }
+            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Cliente não encontrado.") }
 
         val review = Review(
             booking = booking,

@@ -6,19 +6,19 @@ import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 
 data class RegisterRequest(
-    @field:NotBlank(message = "Name is required")
-    @field:Size(min = 2, max = 255, message = "Name must be between 2 and 255 characters")
+    @field:NotBlank(message = "Informe o nome.")
+    @field:Size(min = 2, max = 255, message = "O nome deve ter entre 2 e 255 caracteres.")
     val name: String,
 
-    @field:NotBlank(message = "Email is required")
-    @field:Email(message = "Invalid email format")
+    @field:NotBlank(message = "Informe o e-mail.")
+    @field:Email(message = "E-mail inválido.")
     val email: String,
 
-    @field:NotBlank(message = "Phone is required")
+    @field:NotBlank(message = "Informe o telefone.")
     val phone: String,
 
-    @field:NotBlank(message = "Password is required")
-    @field:Size(min = 6, max = 100, message = "Password must be between 6 and 100 characters")
+    @field:NotBlank(message = "Informe a senha.")
+    @field:Size(min = 6, max = 100, message = "A senha deve ter entre 6 e 100 caracteres.")
     val password: String,
 
     val type: UserType = UserType.CLIENT

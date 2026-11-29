@@ -7,7 +7,7 @@ import { Provider } from '../../types';
 const provider = (over: Partial<Provider>): Provider => ({
   id: 'x', name: 'Fulano', rating: 0, reviewCount: 0, services: [], serviceCategories: [],
   bio: '', priceRange: { min: 0, max: 0 }, responseTime: '', completedJobs: 0,
-  verified: false, available: true, offers: [], ...over,
+  verified: false, available: true, acceptingBookings: true, offers: [], ...over,
 });
 
 describe('distanceKm', () => {

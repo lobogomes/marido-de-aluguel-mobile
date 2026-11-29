@@ -17,7 +17,7 @@ class AuthService(
     @Transactional
     fun register(request: RegisterRequest): RegisterResponse {
         if (userRepository.findByEmail(request.email) != null) {
-            throw ApiException(HttpStatus.CONFLICT, "Email already registered")
+            throw ApiException(HttpStatus.CONFLICT, "Este e-mail já está cadastrado.")
         }
 
         val user = userRepository.save(

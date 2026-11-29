@@ -113,7 +113,7 @@ function ReceivedOrders() {
       {seller.account && !seller.account.connected && (
         <TouchableOpacity style={styles.banner} onPress={() => router.push('/(tabs)/servicos')} accessibilityRole="button">
           <Ionicons name="alert-circle" size={18} color={Colors.warning} />
-          <Text style={styles.bannerText}>Conecte sua conta do Mercado Pago para receber pelos serviços.</Text>
+          <Text style={styles.bannerText}>Você não aparece na busca dos clientes. Conecte sua conta do Mercado Pago para receber pedidos.</Text>
           <Ionicons name="chevron-forward" size={16} color={Colors.textSecondary} />
         </TouchableOpacity>
       )}

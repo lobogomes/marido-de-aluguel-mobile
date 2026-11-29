@@ -3,6 +3,7 @@ package com.maridodealuguel.booking
 import com.maridodealuguel.common.ApiException
 import com.maridodealuguel.payment.PaymentRepository
 import com.maridodealuguel.payment.PaymentStatus
+import com.maridodealuguel.provider.PaymentReadiness
 import com.maridodealuguel.provider.ProviderRepository
 import com.maridodealuguel.testing.Fixtures
 import com.maridodealuguel.user.UserRepository
@@ -27,7 +28,8 @@ class BookingServiceTest {
     private val userRepository = mockk<UserRepository>()
     private val providerRepository = mockk<ProviderRepository>()
     private val paymentRepository = mockk<PaymentRepository>()
-    private val service = BookingService(bookingRepository, userRepository, providerRepository, mockk(), paymentRepository)
+    private val readiness = mockk<PaymentReadiness>()
+    private val service = BookingService(bookingRepository, userRepository, providerRepository, mockk(), paymentRepository, readiness)
 
     private fun givenBooking(status: BookingStatus): Booking {
         val booking = Fixtures.booking(status = status)
@@ -185,5 +187,36 @@ class BookingServiceTest {
         }
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.status)
+    }
+
+    @Test
+    fun `prestador sem conta Mercado Pago conectada nao recebe agendamento (409)`() {
+        val client = Fixtures.user()
+        val provider = Fixtures.provider()
+        every { userRepository.findById(client.id) } returns Optional.of(client)
+        every { providerRepository.findById(provider.id) } returns Optional.of(provider)
+        every { readiness.isReady(provider.id) } returns false
+
+        val ex = assertThrows<ApiException> {
+            service.createBooking(client.id, CreateBookingRequest(providerId = provider.id, service = "Trocar chuveiro"))
+        }
+
+        assertEquals(HttpStatus.CONFLICT, ex.status)
+        verify(exactly = 0) { bookingRepository.save(any()) }
+    }
+
+    @Test
+    fun `prestador pronto recebe o agendamento`() {
+        val client = Fixtures.user()
+        val provider = Fixtures.provider()
+        every { userRepository.findById(client.id) } returns Optional.of(client)
+        every { providerRepository.findById(provider.id) } returns Optional.of(provider)
+        every { readiness.isReady(provider.id) } returns true
+        every { bookingRepository.save(any()) } answers { firstArg() }
+
+        val result = service.createBooking(client.id, CreateBookingRequest(providerId = provider.id, service = "Trocar chuveiro"))
+
+        assertEquals(BookingStatus.PENDING, result.status)
+        assertFalse(result.paid)
     }
 }

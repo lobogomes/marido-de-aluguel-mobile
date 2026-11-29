@@ -7,7 +7,8 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
 import { useAuthService } from '../../src/services/AuthService';
-import { useBookingService } from '../../src/services/BookingService';
+import { useBookingStats } from '../../src/services/useBookingStats';
+import { useProviderProfileService } from '../../src/services/ProviderProfileService';
 import { StarRating } from '../../src/components/StarRating';
 
 type MenuItemProps = {
@@ -35,9 +36,12 @@ function MenuItem({ icon, label, onPress, danger, value }: MenuItemProps) {
 
 export default function PerfilScreen() {
   const { user, logout } = useAuthService();
-  const { bookings } = useBookingService();
+  const isProvider = user?.type === 'prestador';
+  const stats = useBookingStats(isProvider ? 'prestador' : 'cliente');
+  // A nota é do perfil de prestador; cliente não tem avaliação.
+  const { profile } = useProviderProfileService();
+  const rating = isProvider && profile?.reviewCount ? profile.rating : undefined;
 
-  const completed = bookings.filter(b => b.status === 'concluido').length;
 
   function handleLogout() {
     Alert.alert('Sair', 'Deseja sair da sua conta?', [
@@ -68,25 +72,25 @@ export default function PerfilScreen() {
             </Text>
           </View>
 
-          {user?.type === 'prestador' && user.rating && (
+          {rating != null && (
             <View style={{ marginTop: 8 }}>
-              <StarRating rating={user.rating} reviewCount={user.completedJobs} />
+              <StarRating rating={rating} reviewCount={profile?.reviewCount} />
             </View>
           )}
 
           <View style={styles.statsRow}>
             <View style={styles.stat}>
-              <Text style={styles.statValue}>{completed}</Text>
+              <Text style={styles.statValue}>{stats?.completed ?? '—'}</Text>
               <Text style={styles.statLabel}>Concluídos</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.stat}>
-              <Text style={styles.statValue}>{bookings.length}</Text>
+              <Text style={styles.statValue}>{stats?.total ?? '—'}</Text>
               <Text style={styles.statLabel}>Total</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.stat}>
-              <Text style={styles.statValue}>{user?.rating?.toFixed(1) ?? '—'}</Text>
+              <Text style={styles.statValue}>{rating?.toFixed(1) ?? '—'}</Text>
               <Text style={styles.statLabel}>Avaliação</Text>
             </View>
           </View>

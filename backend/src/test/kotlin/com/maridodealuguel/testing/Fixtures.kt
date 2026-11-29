@@ -2,9 +2,11 @@ package com.maridodealuguel.testing
 
 import com.maridodealuguel.booking.Booking
 import com.maridodealuguel.booking.BookingStatus
+import com.maridodealuguel.category.ServiceCategory
 import com.maridodealuguel.payment.Payment
 import com.maridodealuguel.payment.PaymentMethod
 import com.maridodealuguel.provider.Provider
+import com.maridodealuguel.provider.ProviderServiceEntity
 import com.maridodealuguel.user.User
 import com.maridodealuguel.user.UserType
 import java.math.BigDecimal
@@ -21,6 +23,11 @@ object Fixtures {
     )
 
     fun provider(user: User = user(UserType.PROVIDER)) = Provider(user = user)
+
+    fun category(id: Int = 1) = ServiceCategory(id = id, name = "Elétrica", icon = "flash", color = "#F39C12")
+
+    fun providerService(provider: Provider = provider(), id: Int = 10) =
+        ProviderServiceEntity(id = id, provider = provider, category = category(), serviceName = "Tomadas")
 
     fun booking(
         client: User = user(),

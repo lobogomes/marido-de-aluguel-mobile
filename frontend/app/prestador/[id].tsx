@@ -96,7 +96,7 @@ export default function PrestadorScreen() {
             </View>
             <View style={styles.statDiv} />
             <View style={styles.stat}>
-              <Text style={styles.statValue}>{provider.responseTime}</Text>
+              <Text style={styles.statValue}>{provider.responseTime || '—'}</Text>
               <Text style={styles.statLabel}>Resposta</Text>
             </View>
             <View style={styles.statDiv} />

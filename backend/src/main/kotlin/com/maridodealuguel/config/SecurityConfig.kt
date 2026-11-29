@@ -43,6 +43,8 @@ class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                     .requestMatchers("/api/public/**").permitAll()
                     .requestMatchers("/api/categories/**").permitAll()
+                    // O perfil do próprio prestador exige token; precisa vir antes da regra pública abaixo.
+                    .requestMatchers("/api/providers/me", "/api/providers/me/**").authenticated()
                     // Busca, perfil e avaliações de prestadores são vitrine pública (CLAUDE.md).
                     .requestMatchers(HttpMethod.GET, "/api/providers/**").permitAll()
                     .requestMatchers("/api/payments/webhook").permitAll()

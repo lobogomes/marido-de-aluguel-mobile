@@ -1,9 +1,7 @@
 import { ApiPage, ApiProvider, ApiReview, Page, Provider, ProviderSearchParams, Review } from '../../types';
 import { apiRequest } from './apiClient';
-import { pageFromApi } from './pageMapper';
+import { DEFAULT_PAGE_SIZE, pageFromApi } from './pageMapper';
 import { providerFromApi, reviewFromApi } from './providerMapper';
-
-export const DEFAULT_PAGE_SIZE = 20;
 
 export const providerApi = {
   /** Sem coordenadas, o backend lista todos os disponíveis (sem filtro de raio). */

@@ -1,6 +1,6 @@
 # Requisitos de Integração — Frontend ↔ API
 
-Atualizado em 26/11/2026. Hoje nenhuma tela do app chama a API: tudo vem de dados mock. Este documento lista o que precisa ser integrado ou implementado, por fluxo.
+Atualizado em 29/11/2026. Este documento lista o que precisa ser integrado ou implementado, por fluxo.
 
 ---
 
@@ -351,7 +351,7 @@ _Implementado em `feat/oauth2` com testes unitários. O aceite ponta a ponta (ap
 | Detalhe | `GET /providers/{id}` |
 | Avaliações | `GET /providers/{id}/reviews` |
 
-- [x] FRONT — substituir `MOCK_PROVIDERS` em Home, Buscar, detalhe e novo agendamento (`ProviderService` + `useProviderSearch`; o mock segue só no `BookingService` até a 3.3)
+- [x] FRONT — substituir `MOCK_PROVIDERS` em Home, Buscar, detalhe e novo agendamento (`ProviderService` + `useProviderSearch`)
 - [x] FRONT — substituir a lista fixa de `src/constants/categories.ts` por `GET /categories` (`CategoryService`)
 - [x] FRONT — pedir permissão de localização (`expo-location`, já instalado) e enviar `latitude`/`longitude`; sem permissão, buscar sem coordenadas (`LocationService`)
 - [x] FRONT — paginação infinita na lista de Buscar (+ puxar para atualizar)
@@ -370,23 +370,29 @@ _Implementado em `feat/oauth2` com testes unitários. O aceite ponta a ponta (ap
 | Detalhe | `GET /bookings/{id}` |
 | Cancelar | `PATCH /bookings/{id}/status` `{ status: "CANCELLED" }` |
 
-- [ ] FRONT — trocar `MOCK_BOOKINGS` pelas chamadas acima
-- [ ] FRONT — abas Ativos / Concluídos / Cancelados usando o filtro `status`
-- [ ] FRONT — botão "Cancelar" em agendamentos pendentes ou confirmados
-- [ ] FRONT — puxar para atualizar (pull-to-refresh)
+- [x] FRONT — trocar `MOCK_BOOKINGS` pelas chamadas acima (`bookingApi` + `useMyBookings`; `mock-providers.ts` removido)
+- [x] FRONT — abas Ativos / Concluídos / Cancelados usando o filtro `status`
+- [x] BACK — `status` aceita vários valores (`?status=PENDING,CONFIRMED,IN_PROGRESS`) em `/bookings/client` e `/bookings/provider`
+- [x] BACK — `BookingResponse` traz `paid` (pagamento aprovado) e `providerAvatarUrl`
+- [x] FRONT — botão "Cancelar" em agendamentos pendentes ou confirmados
+- [x] FRONT — puxar para atualizar (pull-to-refresh) e rolagem infinita
 
 **Aceite:** agendamento criado aparece em "Ativos" e persiste depois de reabrir o app.
 
-### 3.4 Lado do prestador — não existe
+_Implementado em `feat/client-bookings` com testes unitários. Depois de criar, o app volta para "Ativos" (o pagamento só vem depois do serviço concluído). O aceite ponta a ponta ainda precisa ser feito à mão._
 
-- [ ] BACK — `POST /providers/me` para criar o perfil (bio, localização, disponibilidade). Hoje o cadastro com `type=PROVIDER` não cria o registro em `providers`
-- [ ] BACK — `PUT /providers/me` e CRUD de serviços e preços (`/providers/me/services`)
-- [ ] FRONT — após cadastro como prestador, tela de completar perfil e cadastrar serviços
-- [ ] FRONT — navegação própria do prestador (tabs diferentes conforme `userType`)
-- [ ] FRONT — lista de pedidos recebidos: `GET /bookings/provider`
-- [ ] FRONT — ações: aceitar (`CONFIRMED`), iniciar (`IN_PROGRESS`), concluir (`COMPLETED` + `finalPrice`), recusar (`CANCELLED`)
+### 3.4 Lado do prestador
+
+- [x] BACK — `POST /providers/me` para criar o perfil (bio, tempo de resposta, localização, disponibilidade); `GET /providers/me` (`404` sem perfil). O cadastro continua sem criar o registro: o app pede para completar o perfil
+- [x] BACK — `PUT /providers/me` e CRUD de serviços e preços (`POST`/`PUT`/`DELETE /providers/me/services`); serviço de outro prestador responde `404`; `/providers/me/**` exige token mesmo no `GET`
+- [x] FRONT — após cadastro como prestador, tela de completar perfil e cadastrar serviços (`ProviderProfileService`, `prestador/editar`, `prestador/servico`)
+- [x] FRONT — navegação própria do prestador (tabs Pedidos / Serviços / Perfil; cliente mantém Início / Buscar / Agendamentos / Perfil)
+- [x] FRONT — lista de pedidos recebidos: `GET /bookings/provider` (abas Novos / Agenda / Finalizados)
+- [x] FRONT — ações: aceitar (`CONFIRMED`), iniciar (`IN_PROGRESS`), concluir (`COMPLETED` + `finalPrice`, informado num modal), recusar (`CANCELLED`, com confirmação)
 
 **Aceite:** um prestador cadastrado aparece na busca do cliente e consegue levar um pedido até "concluído".
+
+_Implementado em `feat/provider-side` com testes unitários. O aceite ponta a ponta ainda precisa ser feito à mão (dois aparelhos ou duas contas: cliente agenda, prestador aceita, inicia e conclui)._
 
 ### 3.5 Pagamento — `pagamento/[id]`
 
@@ -402,7 +408,7 @@ Decisão de produto: o cliente **paga depois** do serviço concluído.
 - [x] BACK — só permitir pagamento de agendamento `COMPLETED`; aprovação não deve mudar o status para `CONFIRMED`
 - [ ] FRONT — remover cartões fictícios; exibir QR Pix / abrir Checkout Pro
 - [ ] FRONT — consultar o status do pagamento até aprovar (polling) e mostrar confirmação
-- [ ] FRONT — botão "Pagar" só aparece em agendamentos concluídos e não pagos
+- [x] FRONT — botão "Pagar" só aparece em agendamentos concluídos e não pagos (`canPay`)
 
 **Aceite:** pagamento Pix em sandbox do Mercado Pago muda o status para aprovado no app.
 

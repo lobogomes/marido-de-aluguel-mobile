@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
   SafeAreaView, Alert, ActivityIndicator,
@@ -7,7 +7,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
 import { useBookingService } from '../../src/services/BookingService';
-import { PaymentMethod } from '../../src/types';
+import { Booking, PaymentMethod } from '../../src/types';
+import { errorMessage } from '../../src/services/errorMessage';
+import { ErrorState } from '../../src/components/ErrorState';
+import { LoadingState } from '../../src/components/LoadingState';
+import { bookingPrice, canPay } from '../../src/utils/bookingRules';
+import { formatCurrency, formatSchedule } from '../../src/utils/format';
 
 const PAYMENT_METHODS: PaymentMethod[] = [
   { id: 'pix', type: 'pix', label: 'PIX', icon: 'qr-code', last4: undefined },
@@ -17,16 +22,36 @@ const PAYMENT_METHODS: PaymentMethod[] = [
 
 export default function PagamentoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { bookings, payBooking } = useBookingService();
-  const booking = bookings.find(b => b.id === id);
+  const { getBooking } = useBookingService();
+  const [booking, setBooking] = useState<Booking | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const [selectedMethod, setSelectedMethod] = useState<string>('pix');
   const [loading, setLoading] = useState(false);
 
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setBooking(await getBooking(id));
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [id, getBooking]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
   if (!booking) {
+    return error ? <ErrorState message={error} onRetry={load} fullScreen /> : <LoadingState fullScreen />;
+  }
+
+  if (!canPay(booking)) {
     return (
       <View style={styles.center}>
-        <Text>Agendamento não encontrado.</Text>
+        <Text>
+          {booking.paid ? 'Este agendamento já está pago.' : 'O pagamento é liberado depois que o serviço for concluído.'}
+        </Text>
         <TouchableOpacity onPress={() => router.replace('/(tabs)/agendamentos')}>
           <Text style={{ color: Colors.primary }}>Ver agendamentos</Text>
         </TouchableOpacity>
@@ -34,17 +59,11 @@ export default function PagamentoScreen() {
     );
   }
 
-  async function handlePagar() {
-    setLoading(true);
-    try {
-      await payBooking(booking!.id, selectedMethod);
-      router.replace('/(tabs)/agendamentos');
-      Alert.alert('Pagamento realizado!', 'Seu agendamento foi confirmado. O profissional entrará em contato em breve.');
-    } catch {
-      Alert.alert('Erro', 'Falha ao processar o pagamento. Tente novamente.');
-    } finally {
-      setLoading(false);
-    }
+  const total = formatCurrency(bookingPrice(booking));
+
+  // TODO(3.5): PaymentService + POST /payments (Pix/Checkout Pro do Mercado Pago) e polling do status.
+  function handlePagar() {
+    Alert.alert('Em breve', 'O pagamento pelo app ainda não está disponível.');
   }
 
   const urgencyLabels: Record<string, string> = {
@@ -88,7 +107,7 @@ export default function PagamentoScreen() {
             <Ionicons name="calendar-outline" size={18} color={Colors.textSecondary} />
             <View style={{ flex: 1 }}>
               <Text style={styles.summaryLabel}>Data e horário</Text>
-              <Text style={styles.summaryValue}>{booking.scheduledDate} às {booking.scheduledTime}</Text>
+              <Text style={styles.summaryValue}>{formatSchedule(booking.scheduledDate, booking.scheduledTime)}</Text>
             </View>
           </View>
 
@@ -161,7 +180,7 @@ export default function PagamentoScreen() {
           <Text style={styles.cardTitle}>Valor total</Text>
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Serviço</Text>
-            <Text style={styles.totalValue}>R$ {booking.estimatedPrice.toFixed(2)}</Text>
+            <Text style={styles.totalValue}>{total}</Text>
           </View>
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Taxa de serviço</Text>
@@ -169,7 +188,7 @@ export default function PagamentoScreen() {
           </View>
           <View style={[styles.totalRow, styles.totalFinal]}>
             <Text style={styles.totalFinalLabel}>Total</Text>
-            <Text style={styles.totalFinalValue}>R$ {booking.estimatedPrice.toFixed(2)}</Text>
+            <Text style={styles.totalFinalValue}>{total}</Text>
           </View>
 
           {selectedMethod === 'pix' && (
@@ -187,7 +206,7 @@ export default function PagamentoScreen() {
       <View style={styles.footer}>
         <View>
           <Text style={styles.footerLabel}>Total</Text>
-          <Text style={styles.footerPrice}>R$ {booking.estimatedPrice.toFixed(2)}</Text>
+          <Text style={styles.footerPrice}>{total}</Text>
         </View>
         <TouchableOpacity
           style={[styles.payBtn, loading && styles.payBtnDisabled]}

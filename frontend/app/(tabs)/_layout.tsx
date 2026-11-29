@@ -1,3 +1,4 @@
+import { ComponentProps } from 'react';
 import { Redirect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
@@ -9,6 +10,7 @@ export default function TabsLayout() {
 
   // Sessão encerrada (logout ou renovação do token falhou): volta para o login.
   if (!user && !isLoading) return <Redirect href="/(auth)/login" />;
+  const isClient = user?.type !== 'prestador';
 
   return (
     <Tabs
@@ -35,42 +37,23 @@ export default function TabsLayout() {
         },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Início',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home" size={size} color={color as string} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="buscar"
-        options={{
-          title: 'Buscar',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="search" size={size} color={color as string} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="agendamentos"
-        options={{
-          title: 'Agendamentos',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="calendar" size={size} color={color as string} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="perfil"
-        options={{
-          title: 'Perfil',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" size={size} color={color as string} />
-          ),
-        }}
-      />
+      {/* `href: null` esconde a aba; cada tipo de usuário vê só as suas. */}
+      <Tabs.Screen name="index" options={tab('Início', 'home', isClient)} />
+      <Tabs.Screen name="buscar" options={tab('Buscar', 'search', isClient)} />
+      <Tabs.Screen name="agendamentos" options={tab('Agendamentos', 'calendar', isClient)} />
+      <Tabs.Screen name="pedidos" options={tab('Pedidos', 'file-tray-full', !isClient)} />
+      <Tabs.Screen name="servicos" options={tab('Serviços', 'construct', !isClient)} />
+      <Tabs.Screen name="perfil" options={tab('Perfil', 'person', true)} />
     </Tabs>
   );
+}
+
+function tab(title: string, icon: ComponentProps<typeof Ionicons>['name'], visible: boolean) {
+  return {
+    title,
+    href: visible ? undefined : null,
+    tabBarIcon: ({ color, size }: { color: unknown; size: number }) => (
+      <Ionicons name={icon} size={size} color={color as string} />
+    ),
+  };
 }

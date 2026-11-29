@@ -8,4 +8,5 @@ import java.util.UUID
 interface PaymentRepository : JpaRepository<Payment, UUID> {
     fun findByBookingId(bookingId: UUID): Payment?
     fun findByMpPaymentId(mpPaymentId: String): Payment?
+    fun findByBookingIdInAndStatus(bookingIds: Collection<UUID>, status: PaymentStatus): List<Payment>
 }

@@ -1,98 +1,54 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
-import { Booking, NewBookingData, Provider } from '../types';
-import { MOCK_PROVIDERS } from '../constants/mock-providers';
+import React, { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import { Booking, BookingListParams, BookingScope, BookingStatus, NewBookingData, Page } from '../types';
+import { bookingApi } from './api/bookingApi';
 
-type BookingServiceType = {
-  bookings: Booking[];
+type BookingServiceValue = {
+  /** Rascunho montado na tela do prestador e completado em `agendamento/novo`. */
   pendingBooking: Partial<NewBookingData> | null;
   setPendingBooking: (data: Partial<NewBookingData> | null) => void;
-  createBooking: (data: NewBookingData, provider: Provider) => Promise<Booking>;
-  payBooking: (bookingId: string, method: string) => Promise<void>;
-  cancelBooking: (bookingId: string) => void;
+  createBooking: (data: NewBookingData) => Promise<Booking>;
+  /** Pedidos feitos (`cliente`) ou recebidos (`prestador`). */
+  listBookings: (scope: BookingScope, params?: BookingListParams) => Promise<Page<Booking>>;
+  getBooking: (id: string) => Promise<Booking>;
+  /** Cancelar, aceitar, iniciar ou concluir (com `finalPrice`). */
+  changeStatus: (id: string, status: BookingStatus, finalPrice?: number) => Promise<Booking>;
+  /** Muda a cada criação ou mudança de status; as listas recarregam quando ela muda. */
+  revision: number;
 };
 
-const BookingContext = createContext<BookingServiceType | null>(null);
+const BookingContext = createContext<BookingServiceValue | null>(null);
 
-const MOCK_BOOKINGS: Booking[] = [
-  {
-    id: 'b1',
-    provider: MOCK_PROVIDERS[0],
-    clientId: 'u1',
-    service: 'Instalação elétrica',
-    urgency: 'normal',
-    status: 'confirmado',
-    scheduledDate: '2024-10-28',
-    scheduledTime: '09:00',
-    address: 'Rua das Flores, 123 - Pinheiros',
-    description: 'Instalar 3 tomadas na sala e trocar interruptores.',
-    estimatedPrice: 180,
-    paid: true,
-    createdAt: '2024-10-21',
-  },
-  {
-    id: 'b2',
-    provider: MOCK_PROVIDERS[1],
-    clientId: 'u1',
-    service: 'Reparo de vazamento',
-    urgency: 'urgente',
-    status: 'concluido',
-    scheduledDate: '2024-10-19',
-    scheduledTime: '14:00',
-    address: 'Rua das Flores, 123 - Pinheiros',
-    description: 'Torneira da cozinha está vazando.',
-    estimatedPrice: 150,
-    finalPrice: 160,
-    paid: true,
-    createdAt: '2024-10-19',
-  },
-];
-
-export function BookingServiceProvider({ children }: { children: React.ReactNode }) {
-  const [bookings, setBookings] = useState<Booking[]>(MOCK_BOOKINGS);
+export function BookingServiceProvider({ children }: { children: ReactNode }) {
   const [pendingBooking, setPendingBooking] = useState<Partial<NewBookingData> | null>(null);
+  const [revision, setRevision] = useState(0);
 
-  // TODO(3.3): trocar por POST /bookings. O prestador já vem da API (ProviderService).
-  const createBooking = useCallback(async (data: NewBookingData, provider: Provider): Promise<Booking> => {
-    await new Promise(r => setTimeout(r, 800));
-    const booking: Booking = {
-      id: `b${Date.now()}`,
-      provider,
-      clientId: 'u1',
-      ...data,
-      status: 'pendente',
-      paid: false,
-      createdAt: new Date().toISOString().split('T')[0],
-    };
-    setBookings(prev => [booking, ...prev]);
-    return booking;
+  const changed = useCallback(<T,>(result: T) => {
+    setRevision(r => r + 1);
+    return result;
   }, []);
 
-  const payBooking = useCallback(async (bookingId: string, _method: string) => {
-    await new Promise(r => setTimeout(r, 1500));
-    setBookings(prev =>
-      prev.map(b =>
-        b.id === bookingId ? { ...b, paid: true, status: 'confirmado' as const } : b
-      )
-    );
-  }, []);
-
-  const cancelBooking = useCallback((bookingId: string) => {
-    setBookings(prev =>
-      prev.map(b =>
-        b.id === bookingId ? { ...b, status: 'cancelado' as const } : b
-      )
-    );
-  }, []);
-
-  return (
-    <BookingContext.Provider value={{ bookings, pendingBooking, setPendingBooking, createBooking, payBooking, cancelBooking }}>
-      {children}
-    </BookingContext.Provider>
+  const createBooking = useCallback(async (data: NewBookingData) => changed(await bookingApi.create(data)), [changed]);
+  const changeStatus = useCallback(
+    async (id: string, status: BookingStatus, finalPrice?: number) =>
+      changed(await bookingApi.changeStatus(id, status, finalPrice)),
+    [changed],
   );
+  const listBookings = useCallback(
+    (scope: BookingScope, params?: BookingListParams) => bookingApi.list(scope, params),
+    [],
+  );
+  const getBooking = useCallback((id: string) => bookingApi.get(id), []);
+
+  const value = useMemo(
+    () => ({ pendingBooking, setPendingBooking, createBooking, listBookings, getBooking, changeStatus, revision }),
+    [pendingBooking, createBooking, listBookings, getBooking, changeStatus, revision],
+  );
+
+  return <BookingContext.Provider value={value}>{children}</BookingContext.Provider>;
 }
 
-export function useBookingService() {
+export function useBookingService(): BookingServiceValue {
   const ctx = useContext(BookingContext);
-  if (!ctx) throw new Error('useBookingService must be used inside BookingServiceProvider');
+  if (!ctx) throw new Error('useBookingService deve ser usado dentro de BookingServiceProvider');
   return ctx;
 }

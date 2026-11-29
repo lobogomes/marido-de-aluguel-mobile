@@ -10,6 +10,6 @@ import java.util.UUID
 interface BookingRepository : JpaRepository<Booking, UUID> {
     fun findByClientId(clientId: UUID, pageable: Pageable): Page<Booking>
     fun findByProviderId(providerId: UUID, pageable: Pageable): Page<Booking>
-    fun findByClientIdAndStatus(clientId: UUID, status: BookingStatus, pageable: Pageable): Page<Booking>
-    fun findByProviderIdAndStatus(providerId: UUID, status: BookingStatus, pageable: Pageable): Page<Booking>
+    fun findByClientIdAndStatusIn(clientId: UUID, statuses: Collection<BookingStatus>, pageable: Pageable): Page<Booking>
+    fun findByProviderIdAndStatusIn(providerId: UUID, statuses: Collection<BookingStatus>, pageable: Pageable): Page<Booking>
 }

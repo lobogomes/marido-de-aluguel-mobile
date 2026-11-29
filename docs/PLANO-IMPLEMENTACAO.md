@@ -18,7 +18,7 @@ App mobile + web para agendamento de servicos domesticos. Produto comercial com 
 ### Regra: Testes a cada fase concluída
 Toda fase deve incluir testes unitarios antes de ser marcada como concluida. Nao acumular testes de uma fase para a próxima.
 
-### Fase 1 — Integracao Frontend <-> Backend ⬜ PENDENTE
+### Fase 1 — Integracao Frontend <-> Backend ✅ CONCLUIDA (falta o aceite ponta a ponta manual)
 Autenticacao e autorizacao via **OAuth2.0** (decisao 2026-11-26): Spring Authorization Server embutido no backend (MVP), `authorization_code` + PKCE. Ver `docs/REQUISITOS.md` secao 3.1. Branch: `feat/oauth2`.
 - [x] T1.0 Criar utilitarios shared (formatadores, helpers HTTP, API client)
 - [x] T1.0a Backend: Spring Authorization Server (emite tokens; usuarios na tabela `User`, BCrypt) + Resource Server; remover `JwtAuthFilter`/`JwtUtil`
@@ -26,9 +26,10 @@ Autenticacao e autorizacao via **OAuth2.0** (decisao 2026-11-26): Spring Authori
 - [x] T1.0c Backend: access token curto (5-15 min), refresh token com rotacao (revogacao de toda a sessao em caso de reuso fica para depois); client publico do app (PKCE, sem secret) com redirect URI do app
 - [x] T1.1 Integrar AuthService com API real via OAuth2 (`expo-auth-session` + PKCE, navegador do sistema, tokens em `expo-secure-store`)
 - [x] T1.2 Criar ProviderService (Context + Provider) com chamadas API
-- [ ] T1.3 Integrar BookingService com API real (CRUD + status)
+- [x] T1.3 Integrar BookingService com API real (CRUD + status)
 - [x] T1.4 Criar CategoryService com chamada API
 - [x] T1.5 Integrar tela Buscar com ProviderService (server-side search)
+- [x] T1.6 Lado do prestador: perfil + servicos (`/providers/me`), tabs proprias, pedidos recebidos com aceitar/recusar/iniciar/concluir
 
 ### Fase 2 — Pagamento e Notificacoes ⬜ PENDENTE
 - [ ] T2.1 Integrar Mercado Pago no backend (PaymentService.kt)

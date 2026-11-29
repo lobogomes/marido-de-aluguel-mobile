@@ -2,10 +2,12 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
-import { Booking } from '../types';
+import { Booking, BookingScope, BookingStatus, UrgencyLevel } from '../types';
+import { bookingPrice, canPay } from '../utils/bookingRules';
+import { formatCurrency, formatSchedule } from '../utils/format';
 import { Avatar } from './Avatar';
 
-const STATUS_LABELS: Record<string, string> = {
+const STATUS_LABELS: Record<BookingStatus, string> = {
   pendente: 'Aguardando confirmação',
   confirmado: 'Confirmado',
   em_andamento: 'Em andamento',
@@ -13,27 +15,41 @@ const STATUS_LABELS: Record<string, string> = {
   cancelado: 'Cancelado',
 };
 
-const URGENCY_LABELS: Record<string, string> = {
+const URGENCY_LABELS: Record<UrgencyLevel, string> = {
   normal: 'Normal',
   urgente: 'Urgente',
   emergencia: 'Emergência',
 };
 
-type Props = {
-  booking: Booking;
+export type BookingCardAction = {
+  label: string;
   onPress: () => void;
+  tone?: 'primary' | 'danger';
+  disabled?: boolean;
 };
 
-export function BookingCard({ booking, onPress }: Props) {
+type Props = {
+  booking: Booking;
+  /** `cliente` mostra o prestador; `prestador` mostra quem pediu. */
+  perspective?: BookingScope;
+  onPress?: () => void;
+  /** Botões no rodapé; a tela decide quais valem para o status. */
+  actions?: BookingCardAction[];
+};
+
+export function BookingCard({ booking, perspective = 'cliente', onPress, actions = [] }: Props) {
   const statusColor = Colors.status[booking.status];
   const urgencyColor = Colors.urgency[booking.urgency];
+  const counterpart = perspective === 'cliente'
+    ? { name: booking.provider.name, avatar: booking.provider.avatar }
+    : { name: booking.clientName, avatar: undefined };
 
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.85}>
+    <TouchableOpacity style={styles.card} onPress={onPress} disabled={!onPress} activeOpacity={0.85}>
       <View style={styles.header}>
-        <Avatar name={booking.provider.name} uri={booking.provider.avatar} size={48} style={styles.avatar} />
+        <Avatar name={counterpart.name} uri={counterpart.avatar} size={48} style={styles.avatar} />
         <View style={styles.headerInfo}>
-          <Text style={styles.providerName}>{booking.provider.name}</Text>
+          <Text style={styles.providerName}>{counterpart.name}</Text>
           <Text style={styles.service}>{booking.service}</Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: `${statusColor}20` }]}>
@@ -49,27 +65,35 @@ export function BookingCard({ booking, onPress }: Props) {
         <View style={styles.detailRow}>
           <Ionicons name="calendar-outline" size={15} color={Colors.textSecondary} />
           <Text style={styles.detailText}>
-            {booking.scheduledDate} às {booking.scheduledTime}
+            {formatSchedule(booking.scheduledDate, booking.scheduledTime)}
           </Text>
         </View>
-        <View style={styles.detailRow}>
-          <Ionicons name="location-outline" size={15} color={Colors.textSecondary} />
-          <Text style={styles.detailText} numberOfLines={1}>{booking.address}</Text>
-        </View>
+        {booking.address ? (
+          <View style={styles.detailRow}>
+            <Ionicons name="location-outline" size={15} color={Colors.textSecondary} />
+            <Text style={styles.detailText} numberOfLines={1}>{booking.address}</Text>
+          </View>
+        ) : null}
         <View style={styles.detailRow}>
           <Ionicons name="warning-outline" size={15} color={urgencyColor} />
           <Text style={[styles.detailText, { color: urgencyColor, fontWeight: '600' }]}>
             {URGENCY_LABELS[booking.urgency]}
           </Text>
         </View>
+        {perspective === 'prestador' && booking.description ? (
+          <View style={styles.detailRow}>
+            <Ionicons name="document-text-outline" size={15} color={Colors.textSecondary} />
+            <Text style={styles.detailText} numberOfLines={2}>{booking.description}</Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.footer}>
         <View>
-          <Text style={styles.priceLabel}>Total estimado</Text>
-          <Text style={styles.price}>R$ {(booking.finalPrice ?? booking.estimatedPrice).toFixed(2)}</Text>
+          <Text style={styles.priceLabel}>{booking.finalPrice != null ? 'Total' : 'Total estimado'}</Text>
+          <Text style={styles.price}>{formatCurrency(bookingPrice(booking))}</Text>
         </View>
-        {!booking.paid && booking.status !== 'cancelado' && (
+        {canPay(booking) && (
           <View style={styles.unpaidBadge}>
             <Ionicons name="card-outline" size={14} color={Colors.danger} />
             <Text style={styles.unpaidText}>Pagamento pendente</Text>
@@ -82,6 +106,31 @@ export function BookingCard({ booking, onPress }: Props) {
           </View>
         )}
       </View>
+
+      {actions.length > 0 && (
+        <View style={styles.actions}>
+          {actions.map(action => {
+            const danger = action.tone === 'danger';
+            return (
+              <TouchableOpacity
+                key={action.label}
+                style={[
+                  styles.actionBtn,
+                  danger ? styles.actionBtnDanger : styles.actionBtnPrimary,
+                  action.disabled && styles.actionBtnDisabled,
+                ]}
+                onPress={action.onPress}
+                disabled={action.disabled}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.actionText, danger ? styles.actionTextDanger : styles.actionTextPrimary]}>
+                  {action.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
     </TouchableOpacity>
   );
 }
@@ -191,4 +240,22 @@ const styles = StyleSheet.create({
     color: Colors.success,
     fontWeight: '600',
   },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 12,
+  },
+  actionBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1.5,
+  },
+  actionBtnPrimary: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  actionBtnDanger: { borderColor: Colors.danger },
+  actionBtnDisabled: { opacity: 0.5 },
+  actionText: { fontSize: 13, fontWeight: '700' },
+  actionTextPrimary: { color: Colors.white },
+  actionTextDanger: { color: Colors.danger },
 });

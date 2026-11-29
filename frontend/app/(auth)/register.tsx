@@ -29,7 +29,7 @@ export default function RegisterScreen() {
     setFieldErrors({});
     try {
       await register({ name, email, phone, password, type });
-      router.replace('/(tabs)');
+      router.replace('/'); // o index escolhe a tela inicial conforme o tipo de usuário
     } catch (error) {
       if (error instanceof AuthCancelledError) {
         // A conta já foi criada; falta só entrar.

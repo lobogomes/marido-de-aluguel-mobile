@@ -38,9 +38,33 @@ export type Provider = {
   verified: boolean;
   available: boolean;
   phone?: string;
+  /** Serviços com categoria e preço (`services` traz só os nomes). */
+  offers: ProviderOffer[];
   /** Só vem preenchido nos mocks; na API as avaliações são paginadas à parte. */
   reviews?: Review[];
 };
+
+/** Um serviço oferecido pelo prestador. */
+export type ProviderOffer = {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  name: string;
+  priceMin?: number;
+  priceMax?: number;
+};
+
+/** Formulário de perfil do prestador (`POST`/`PUT /providers/me`). */
+export type ProviderProfileInput = {
+  bio: string;
+  responseTime: string;
+  /** `null` remove a localização (o prestador some da busca por proximidade). */
+  location: Coordinates | null;
+  available: boolean;
+};
+
+/** Formulário de serviço do prestador. */
+export type ProviderOfferInput = Omit<ProviderOffer, 'id' | 'categoryName'>;
 
 export type UrgencyLevel = 'normal' | 'urgente' | 'emergencia';
 
@@ -51,21 +75,41 @@ export type BookingStatus =
   | 'concluido'
   | 'cancelado';
 
+/** O que o agendamento traz do prestador (a API não devolve o perfil completo). */
+export type BookingProvider = Pick<Provider, 'id' | 'name' | 'avatar'>;
+
 export type Booking = {
   id: string;
-  provider: Provider;
+  provider: BookingProvider;
   clientId: string;
+  clientName: string;
   service: string;
   urgency: UrgencyLevel;
   status: BookingStatus;
+  /** `"2026-12-01"`; vazio quando a data fica a combinar. */
   scheduledDate: string;
+  /** `"14:30"`; vazio quando o horário fica a combinar. */
   scheduledTime: string;
   address: string;
   description: string;
-  estimatedPrice: number;
+  estimatedPrice?: number;
   finalPrice?: number;
   createdAt: string;
+  /** Há pagamento aprovado. O cliente paga depois do serviço concluído. */
   paid: boolean;
+};
+
+/** De que lado o usuário vê o agendamento: quem pediu ou quem atende. */
+export type BookingScope = 'cliente' | 'prestador';
+
+/** Ações do prestador sobre um pedido recebido. */
+export type ProviderBookingAction = 'aceitar' | 'recusar' | 'iniciar' | 'concluir';
+
+export type BookingListParams = {
+  /** Vazio ou ausente lista todos. */
+  statuses?: BookingStatus[];
+  page?: number;
+  size?: number;
 };
 
 export type UserType = 'cliente' | 'prestador';
@@ -186,6 +230,60 @@ export type ApiReview = {
   rating: number;
   comment: string | null;
   createdAt: string;
+};
+
+/** Resposta de `GET /bookings/{id}`, `GET /bookings/client` e das alterações. */
+export type ApiBooking = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  providerId: string;
+  providerName: string;
+  providerAvatarUrl: string | null;
+  categoryId: number | null;
+  categoryName: string | null;
+  service: string;
+  urgency: ApiUrgencyLevel;
+  status: ApiBookingStatus;
+  scheduledDate: string | null;
+  scheduledTime: string | null;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  description: string | null;
+  estimatedPrice: number | null;
+  finalPrice: number | null;
+  paid: boolean;
+  createdAt: string;
+};
+
+/** Corpo de `POST /bookings`. */
+export type ApiCreateBookingRequest = {
+  providerId: string;
+  service: string;
+  urgency: ApiUrgencyLevel;
+  scheduledDate?: string;
+  scheduledTime?: string;
+  address?: string;
+  description?: string;
+  estimatedPrice?: number;
+};
+
+/** Corpo de `POST`/`PUT /providers/me`. */
+export type ApiProviderProfileRequest = {
+  bio: string | null;
+  responseTime: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  available: boolean;
+};
+
+/** Corpo de `POST /providers/me/services` e `PUT /providers/me/services/{id}`. */
+export type ApiProviderServiceRequest = {
+  categoryId: number;
+  serviceName: string;
+  priceMin: number | null;
+  priceMax: number | null;
 };
 
 /** Resposta de `GET /users/me`. */

@@ -12,6 +12,7 @@ import { usePayment } from '../../src/services/usePayment';
 import { errorMessage } from '../../src/services/errorMessage';
 import { ErrorState } from '../../src/components/ErrorState';
 import { LoadingState } from '../../src/components/LoadingState';
+import { ReviewModal } from '../../src/components/ReviewModal';
 import { Booking, Payment, PaymentOption } from '../../src/types';
 import { bookingPrice, canPay } from '../../src/utils/bookingRules';
 import { formatCurrency, formatSchedule } from '../../src/utils/format';
@@ -49,14 +50,7 @@ export default function PagamentoScreen() {
   }
 
   if (payment?.status === 'aprovado' || booking.paid) {
-    return (
-      <Message
-        icon="checkmark-circle"
-        color={Colors.success}
-        title="Pagamento confirmado!"
-        text={`Obrigado! ${booking.provider.name} já recebeu a confirmação.`}
-      />
-    );
+    return <PaidMessage booking={booking} />;
   }
 
   if (!canPay(booking)) {
@@ -219,16 +213,54 @@ function CheckoutPanel({ url }: { url: string }) {
   );
 }
 
-function Message({ icon, color, title, text }: {
-  icon: 'checkmark-circle' | 'time-outline'; color: string; title: string; text: string;
+/** Pagamento aprovado: o próximo passo é avaliar o serviço. */
+function PaidMessage({ booking }: { booking: Booking }) {
+  const [reviewing, setReviewing] = useState(false);
+  const goToBookings = () => router.replace('/(tabs)/agendamentos');
+
+  return (
+    <>
+      <Message
+        icon="checkmark-circle"
+        color={Colors.success}
+        title="Pagamento confirmado!"
+        text={`Obrigado! ${booking.provider.name} já recebeu a confirmação.`}
+        primary={booking.reviewed ? undefined : { label: 'Avaliar o serviço', onPress: () => setReviewing(true) }}
+      />
+      <ReviewModal
+        bookingId={reviewing ? booking.id : null}
+        providerName={booking.provider.name}
+        onClose={() => setReviewing(false)}
+        onDone={goToBookings}
+      />
+    </>
+  );
+}
+
+function Message({ icon, color, title, text, primary }: {
+  icon: 'checkmark-circle' | 'time-outline';
+  color: string;
+  title: string;
+  text: string;
+  /** Ação principal opcional; "Ver agendamentos" fica sempre disponível. */
+  primary?: { label: string; onPress: () => void };
 }) {
   return (
     <SafeAreaView style={[styles.safe, styles.center]}>
       <Ionicons name={icon} size={72} color={color} />
       <Text style={styles.messageTitle}>{title}</Text>
       <Text style={[styles.meta, { textAlign: 'center' }]}>{text}</Text>
-      <TouchableOpacity style={styles.payBtn} onPress={() => router.replace('/(tabs)/agendamentos')}>
-        <Text style={styles.payText}>Ver agendamentos</Text>
+      {primary ? (
+        <TouchableOpacity style={styles.payBtn} onPress={primary.onPress} accessibilityRole="button">
+          <Text style={styles.payText}>{primary.label}</Text>
+        </TouchableOpacity>
+      ) : null}
+      <TouchableOpacity
+        style={primary ? styles.linkBtn : styles.payBtn}
+        onPress={() => router.replace('/(tabs)/agendamentos')}
+        accessibilityRole="button"
+      >
+        <Text style={primary ? styles.link : styles.payText}>Ver agendamentos</Text>
       </TouchableOpacity>
     </SafeAreaView>
   );

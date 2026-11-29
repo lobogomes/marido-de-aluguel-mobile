@@ -97,6 +97,8 @@ export type Booking = {
   estimatedPrice?: number;
   finalPrice?: number;
   createdAt: string;
+  /** O cliente já avaliou o serviço. */
+  reviewed: boolean;
   /** Há pagamento aprovado. O cliente paga depois do serviço concluído. */
   paid: boolean;
 };
@@ -278,6 +280,7 @@ export type ApiBooking = {
   estimatedPrice: number | null;
   finalPrice: number | null;
   paid: boolean;
+  reviewed: boolean;
   createdAt: string;
 };
 

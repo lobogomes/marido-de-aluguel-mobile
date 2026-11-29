@@ -19,6 +19,7 @@ export function bookingFromApi(b: ApiBooking): Booking {
     finalPrice: b.finalPrice ?? undefined,
     createdAt: b.createdAt,
     paid: b.paid,
+    reviewed: b.reviewed,
   };
 }
 

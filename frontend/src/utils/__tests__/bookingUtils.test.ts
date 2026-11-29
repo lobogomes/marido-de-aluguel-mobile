@@ -1,4 +1,4 @@
-import { ACTION_TARGET_STATUS, bookingPrice, canCancel, canPay, providerActions } from '../bookingRules';
+import { ACTION_TARGET_STATUS, bookingPrice, canCancel, canPay, canReview, providerActions } from '../bookingRules';
 import { formatCurrency, formatSchedule, parsePriceInput, priceToInput, toLocalIsoDate } from '../format';
 import { homeHref } from '../navigation';
 import { validateOfferForm } from '../offerForm';
@@ -122,5 +122,14 @@ describe('homeHref', () => {
     expect(homeHref('prestador')).toBe('/(tabs)/pedidos');
     expect(homeHref('cliente')).toBe('/(tabs)');
     expect(homeHref(undefined)).toBe('/(tabs)');
+  });
+});
+
+describe('canReview', () => {
+  it('só concluído, pago e ainda não avaliado', () => {
+    expect(canReview({ status: 'concluido', paid: true, reviewed: false })).toBe(true);
+    expect(canReview({ status: 'concluido', paid: false, reviewed: false })).toBe(false);
+    expect(canReview({ status: 'concluido', paid: true, reviewed: true })).toBe(false);
+    expect(canReview({ status: 'em_andamento', paid: true, reviewed: false })).toBe(false);
   });
 });

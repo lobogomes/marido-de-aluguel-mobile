@@ -107,7 +107,8 @@ docker-compose up -d                 # PostgreSQL + Redis
 - Listas paginadas usam `usePaginatedList` (base de `useProviderSearch` e `useBookings`); telas de lista usam `StatusTabs` + `BookingList`
 - Regras de status no app ficam em `src/utils/bookingRules.ts` (espelham a `BookingStatusPolicy` do backend)
 - Pagamento: Pix (QR + copia e cola) e cartão (Checkout Pro) via `PaymentService` + `usePayment` (polling); prestador conecta a conta MP em Serviços
-- Ainda falta: reviews, notificações, telas de perfil
+- Avaliações: depois do pagamento (`ReviewService` + `ReviewModal`; "Avaliar" no card e na confirmação do pagamento)
+- Ainda falta: notificações, telas de perfil
 
 ### Backend (quase completo)
 - Auth, User, Category, Provider, Booking, Review: 100%
@@ -115,7 +116,7 @@ docker-compose up -d                 # PostgreSQL + Redis
 - Notification: 20% (falta FCM + Spring Mail — ver TODOs em `NotificationService.kt`)
 
 ### Pendências prioritárias
-1. Testar pagamento no sandbox do MP assim que houver credenciais (3.5); depois avaliações (3.6)
+1. Testar pagamento no sandbox do MP assim que houver credenciais (3.5)
 2. Integrar FCM e e-mail no backend (notificações, 3.7)
 3. Implementar telas de perfil (editar, notificações, configurações, ajuda)
 4. Adicionar testes unitários e E2E

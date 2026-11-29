@@ -42,7 +42,7 @@ Autenticacao e autorizacao via **OAuth2.0** (decisao 2026-11-26): Spring Authori
 - [ ] T3.2 Tela de Notificacoes (listar, marcar como lida)
 - [ ] T3.3 Tela de Configuracoes (preferencias, alterar senha, excluir conta)
 - [ ] T3.4 Tela de Ajuda e Suporte (FAQ, contato)
-- [ ] T3.5 Sistema de Reviews no frontend
+- [x] T3.5 Sistema de Reviews no frontend (avaliar depois de pagar)
 - [ ] T3.6 Refinar estilos para web e mobile (responsividade, layout adaptativo, Platform-specific styles)
 
 ### Fase 4 — Qualidade e Testes ⬜ PENDENTE

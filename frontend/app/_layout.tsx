@@ -7,6 +7,7 @@ import { LocationServiceProvider } from '../src/services/LocationService';
 import { ProviderServiceProvider } from '../src/services/ProviderService';
 import { ProviderProfileServiceProvider } from '../src/services/ProviderProfileService';
 import { PaymentServiceProvider } from '../src/services/PaymentService';
+import { ReviewServiceProvider } from '../src/services/ReviewService';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StyleSheet } from 'react-native';
 
@@ -20,6 +21,7 @@ export default function RootLayout() {
         <ProviderProfileServiceProvider>
         <BookingServiceProvider>
         <PaymentServiceProvider>
+        <ReviewServiceProvider>
           <StatusBar style="light" />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" />
@@ -46,6 +48,7 @@ export default function RootLayout() {
               options={{ headerShown: false, presentation: 'modal' }}
             />
           </Stack>
+        </ReviewServiceProvider>
         </PaymentServiceProvider>
         </BookingServiceProvider>
         </ProviderProfileServiceProvider>

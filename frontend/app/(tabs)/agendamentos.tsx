@@ -6,12 +6,13 @@ import { Colors } from '../../src/constants/colors';
 import { useBookingService } from '../../src/services/BookingService';
 import { useBookings } from '../../src/services/useBookings';
 import { errorMessage } from '../../src/services/errorMessage';
-import { BookingCard } from '../../src/components/BookingCard';
+import { BookingCard, BookingCardAction } from '../../src/components/BookingCard';
+import { ReviewModal } from '../../src/components/ReviewModal';
 import { BookingList } from '../../src/components/BookingList';
 import { EmptyState } from '../../src/components/EmptyState';
 import { StatusTabs } from '../../src/components/StatusTabs';
 import { Booking, BookingStatus } from '../../src/types';
-import { canCancel, canPay } from '../../src/utils/bookingRules';
+import { canCancel, canPay, canReview } from '../../src/utils/bookingRules';
 import { confirmAction } from '../../src/utils/confirm';
 
 const TABS: { label: string; statuses: BookingStatus[] }[] = [
@@ -25,6 +26,7 @@ export default function AgendamentosScreen() {
   const { changeStatus } = useBookingService();
   const list = useBookings('cliente', TABS[activeTab].statuses);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState<Booking | null>(null);
 
   async function handleCancel(booking: Booking) {
     const confirmed = await confirmAction({
@@ -43,6 +45,20 @@ export default function AgendamentosScreen() {
     } finally {
       setCancellingId(null);
     }
+  }
+
+  function actionsFor(booking: Booking): BookingCardAction[] {
+    if (canCancel(booking)) {
+      return [{
+        label: cancellingId === booking.id ? 'Cancelando…' : 'Cancelar',
+        tone: 'danger',
+        disabled: cancellingId === booking.id,
+        onPress: () => handleCancel(booking),
+      }];
+    }
+    if (canPay(booking)) return [{ label: 'Pagar', onPress: () => router.push(`/pagamento/${booking.id}`) }];
+    if (canReview(booking)) return [{ label: 'Avaliar', onPress: () => setReviewing(booking) }];
+    return [];
   }
 
   return (
@@ -67,12 +83,7 @@ export default function AgendamentosScreen() {
           <BookingCard
             booking={item}
             onPress={canPay(item) ? () => router.push(`/pagamento/${item.id}`) : undefined}
-            actions={canCancel(item) ? [{
-              label: cancellingId === item.id ? 'Cancelando…' : 'Cancelar',
-              tone: 'danger',
-              disabled: cancellingId === item.id,
-              onPress: () => handleCancel(item),
-            }] : []}
+            actions={actionsFor(item)}
           />
         )}
         empty={
@@ -87,6 +98,12 @@ export default function AgendamentosScreen() {
             <EmptyState icon="calendar-outline" title="Nenhum agendamento" description="Nenhum registro aqui ainda." />
           )
         }
+      />
+
+      <ReviewModal
+        bookingId={reviewing?.id ?? null}
+        providerName={reviewing?.provider.name}
+        onClose={() => setReviewing(null)}
       />
     </SafeAreaView>
   );

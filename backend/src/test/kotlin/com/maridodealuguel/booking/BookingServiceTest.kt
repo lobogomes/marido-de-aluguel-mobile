@@ -5,6 +5,7 @@ import com.maridodealuguel.payment.PaymentRepository
 import com.maridodealuguel.payment.PaymentStatus
 import com.maridodealuguel.provider.PaymentReadiness
 import com.maridodealuguel.provider.ProviderRepository
+import com.maridodealuguel.review.ReviewRepository
 import com.maridodealuguel.testing.Fixtures
 import com.maridodealuguel.user.UserRepository
 import io.mockk.every
@@ -29,13 +30,17 @@ class BookingServiceTest {
     private val providerRepository = mockk<ProviderRepository>()
     private val paymentRepository = mockk<PaymentRepository>()
     private val readiness = mockk<PaymentReadiness>()
-    private val service = BookingService(bookingRepository, userRepository, providerRepository, mockk(), paymentRepository, readiness)
+    private val reviewRepository = mockk<ReviewRepository>()
+    private val service = BookingService(
+        bookingRepository, userRepository, providerRepository, mockk(), paymentRepository, readiness, reviewRepository
+    )
 
     private fun givenBooking(status: BookingStatus): Booking {
         val booking = Fixtures.booking(status = status)
         every { bookingRepository.findById(booking.id) } returns Optional.of(booking)
         every { bookingRepository.save(any()) } answers { firstArg() }
         every { paymentRepository.findByBookingId(booking.id) } returns null
+        every { reviewRepository.findByBookingId(booking.id) } returns null
         return booking
     }
 
@@ -150,11 +155,14 @@ class BookingServiceTest {
         every {
             paymentRepository.findByBookingIdInAndStatus(listOf(paidBooking.id, unpaidBooking.id), PaymentStatus.APPROVED)
         } returns listOf(Fixtures.payment(booking = paidBooking).apply { status = PaymentStatus.APPROVED })
+        every { reviewRepository.findReviewedBookingIds(listOf(paidBooking.id, unpaidBooking.id)) } returns listOf(paidBooking.id)
 
         val result = service.getBookingsByClient(paidBooking.client.id, null, 0, 20)
 
         assertTrue(result.content.single { it.id == paidBooking.id.toString() }.paid)
         assertFalse(result.content.single { it.id == unpaidBooking.id.toString() }.paid)
+        assertTrue(result.content.single { it.id == paidBooking.id.toString() }.reviewed)
+        assertFalse(result.content.single { it.id == unpaidBooking.id.toString() }.reviewed)
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.maridodealuguel.payment.PaymentRepository
 import com.maridodealuguel.payment.PaymentStatus
 import com.maridodealuguel.provider.PaymentReadiness
 import com.maridodealuguel.provider.ProviderRepository
+import com.maridodealuguel.review.ReviewRepository
 import com.maridodealuguel.user.UserRepository
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
@@ -64,6 +65,8 @@ data class BookingResponse(
     val finalPrice: Double?,
     /** `true` quando há pagamento aprovado para o agendamento. */
     val paid: Boolean,
+    /** `true` quando o cliente já avaliou o serviço. */
+    val reviewed: Boolean,
     val createdAt: String
 )
 
@@ -74,7 +77,8 @@ class BookingService(
     private val providerRepository: ProviderRepository,
     private val categoryRepository: ServiceCategoryRepository,
     private val paymentRepository: PaymentRepository,
-    private val paymentReadiness: PaymentReadiness
+    private val paymentReadiness: PaymentReadiness,
+    private val reviewRepository: ReviewRepository
 ) {
 
     @Transactional
@@ -114,7 +118,7 @@ class BookingService(
         )
 
         val saved = bookingRepository.save(booking)
-        return saved.toResponse(paid = false)
+        return saved.toResponse(paid = false, reviewed = false)
     }
 
     fun getBookingById(bookingId: UUID, userId: UUID): BookingResponse {
@@ -125,7 +129,7 @@ class BookingService(
             throw ApiException(HttpStatus.FORBIDDEN, "Você não tem permissão para fazer isso.")
         }
 
-        return booking.toResponse(paid = isPaid(booking.id))
+        return booking.toResponse(paid = isPaid(booking.id), reviewed = isReviewed(booking.id))
     }
 
     /** [statuses] vazio ou nulo lista todos os status. */
@@ -154,15 +158,17 @@ class BookingService(
 
     private fun newestFirst(page: Int, size: Int) = PageRequest.of(page, size, Sort.by("createdAt").descending())
 
-    /** Uma consulta para saber quais agendamentos da página já têm pagamento aprovado. */
+    /** Uma consulta para pagamentos aprovados e outra para avaliações, por página (sem N+1). */
     private fun toPageResponse(bookings: Page<Booking>): PageResponse<BookingResponse> {
-        val paidIds = if (bookings.isEmpty) emptySet() else
-            paymentRepository.findByBookingIdInAndStatus(bookings.content.map { it.id }, PaymentStatus.APPROVED)
+        val ids = bookings.content.map { it.id }
+        val paidIds = if (ids.isEmpty()) emptySet() else
+            paymentRepository.findByBookingIdInAndStatus(ids, PaymentStatus.APPROVED)
                 .map { it.booking.id }
                 .toSet()
+        val reviewedIds = if (ids.isEmpty()) emptySet() else reviewRepository.findReviewedBookingIds(ids).toSet()
 
         return PageResponse(
-            content = bookings.content.map { it.toResponse(paid = it.id in paidIds) },
+            content = bookings.content.map { it.toResponse(paid = it.id in paidIds, reviewed = it.id in reviewedIds) },
             page = bookings.number,
             size = bookings.size,
             totalElements = bookings.totalElements,
@@ -170,6 +176,8 @@ class BookingService(
             last = bookings.isLast
         )
     }
+
+    private fun isReviewed(bookingId: UUID) = reviewRepository.findByBookingId(bookingId) != null
 
     private fun isPaid(bookingId: UUID) =
         paymentRepository.findByBookingId(bookingId)?.status == PaymentStatus.APPROVED
@@ -204,10 +212,10 @@ class BookingService(
 
         booking.status = request.status
         val saved = bookingRepository.save(booking)
-        return saved.toResponse(paid = isPaid(saved.id))
+        return saved.toResponse(paid = isPaid(saved.id), reviewed = isReviewed(saved.id))
     }
 
-    private fun Booking.toResponse(paid: Boolean) = BookingResponse(
+    private fun Booking.toResponse(paid: Boolean, reviewed: Boolean) = BookingResponse(
         id = id.toString(),
         clientId = client.id.toString(),
         clientName = client.name,
@@ -228,6 +236,7 @@ class BookingService(
         estimatedPrice = estimatedPrice?.toDouble(),
         finalPrice = finalPrice?.toDouble(),
         paid = paid,
+        reviewed = reviewed,
         createdAt = createdAt.toString()
     )
 }

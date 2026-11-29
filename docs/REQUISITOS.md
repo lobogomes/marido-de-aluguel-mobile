@@ -447,8 +447,12 @@ _Implementado em `feat/payments-split` com testes unitários (backend: gateway c
 
 ### 3.6 Avaliações
 
-- [ ] FRONT — tela/modal de avaliação (nota 1–5 + comentário) após pagamento: `POST /reviews` `{ bookingId, rating, comment? }`
-- [ ] FRONT — card de agendamento concluído sem avaliação mostra "Avaliar"
+Fluxo: serviço concluído → cliente paga → cliente avalia (uma vez por agendamento).
+
+- [x] FRONT — modal de avaliação (nota 1–5 + comentário opcional) após pagamento: `POST /reviews` `{ bookingId, rating, comment? }` (`ReviewService`, `ReviewModal`); aparece logo na tela "Pagamento confirmado"
+- [x] FRONT — card de agendamento concluído e pago sem avaliação mostra "Avaliar" (`canReview`); concluído e não pago mostra "Pagar"
+- [x] BACK — só avalia depois do pagamento aprovado (`409` antes); comentário até 1000 caracteres; mensagens de validação em português
+- [x] BACK — `BookingResponse.reviewed` (uma consulta por página, junto com `paid`)
 
 ### 3.7 Notificações
 

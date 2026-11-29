@@ -379,7 +379,7 @@ _Implementado em `feat/oauth2` com testes unitários. O aceite ponta a ponta (ap
 
 **Aceite:** agendamento criado aparece em "Ativos" e persiste depois de reabrir o app.
 
-_Implementado em `feat/client-bookings` com testes unitários. Depois de criar, o app volta para "Ativos" (o pagamento só vem depois do serviço concluído). O aceite ponta a ponta ainda precisa ser feito à mão._
+_Implementado em `feat/client-bookings` com testes unitários. Depois de criar, o app volta para "Ativos" (o pagamento só vem depois do serviço concluído). **Vai mudar com a 3.11:** depois de criar, o app abre o pagamento. O aceite ponta a ponta ainda precisa ser feito à mão._
 
 ### 3.4 Lado do prestador
 
@@ -395,6 +395,8 @@ _Implementado em `feat/client-bookings` com testes unitários. Depois de criar, 
 _Implementado em `feat/provider-side` com testes unitários. O aceite ponta a ponta ainda precisa ser feito à mão (dois aparelhos ou duas contas: cliente agenda, prestador aceita, inicia e conclui)._
 
 ### 3.5 Pagamento — `pagamento/[id]`
+
+> **Substituído em 2026-11-29 pela 3.11:** o cliente passa a pagar no agendamento. O texto abaixo descreve o que está implementado hoje.
 
 Decisão de produto: o cliente **paga depois** do serviço concluído. Split obrigatório (decisão de 2026-11-29): o dinheiro cai na conta Mercado Pago do prestador e a comissão da plataforma é retida na hora.
 
@@ -532,6 +534,133 @@ _Implementado em `feat/profile` com testes unitários. O Firebase Storage não f
 
 Regra: mensagem nova no backend já nasce em português.
 
+### 3.11 Modelo de cobrança — pagamento no agendamento, taxas e assinatura
+
+**Decisão de produto (2026-11-29):** substitui o "paga depois" da 3.5. O cliente paga **no momento do agendamento**, a plataforma cobra uma taxa do cliente e uma comissão do prestador, e o prestador só aparece na busca com **assinatura mensal ativa**. O split do Mercado Pago continua obrigatório.
+
+O painel dos administradores (assinaturas, notas fiscais, reclamações) tem documento próprio: [`PLATAFORMA-ADMIN.md`](PLATAFORMA-ADMIN.md).
+
+#### 3.11.1 Valores e onde ficam
+
+Os valores são definidos **só pela dona do produto** e ficam em **variáveis de ambiente do backend** (segredos do servidor). Não aparecem no app, não vêm do app e não são editáveis pelo painel admin.
+
+| Variável | Valor inicial | O que é |
+|---|---|---|
+| `PLATFORM_COMMISSION_PERCENT` | `20` | Comissão da plataforma sobre o preço do serviço, paga pelo prestador. Substitui `MP_MARKETPLACE_FEE_PERCENT` (hoje padrão 5) |
+| `CLIENT_SERVICE_FEE` | `0.99` | Taxa de serviço em R$, somada ao valor que o cliente paga |
+| `SUBSCRIPTION_PRICE_BASIC` | `5.99` | Plano Básico: prestador ativo nas buscas |
+| `SUBSCRIPTION_PRICE_HIGHLIGHT` | `19.99` | Plano com impulsionamento do perfil (nome comercial a definir) |
+| `SUBSCRIPTION_PRICE_PREMIUM` | `29.99` | Plano com impulsionamento máximo e prioridade nas buscas (nome comercial a definir) |
+| `BOOKING_CANCELLATION_MIN_HOURS` | `1` | Antecedência mínima para o cliente cancelar com reembolso |
+
+- [ ] BACK — ler os valores numa classe `@ConfigurationProperties` (`BillingProperties`) com validação; em `prod` **não há valor padrão**: faltou a variável, o backend não sobe
+- [ ] BACK — dinheiro em `BigDecimal` com 2 casas, arredondamento `HALF_EVEN`; nunca `Double`
+- [ ] BACK — cada agendamento grava um **retrato** dos valores da hora da compra (`servicePrice`, `clientFee`, `commissionPercent`, `commissionAmount`, `totalAmount`). Trocar uma variável vale só para os agendamentos novos
+- [ ] BACK — `GET /billing/fees` (público) devolve a taxa do cliente e os preços dos planos, para o app mostrar sem repetir os valores no código
+- [ ] PRODUTO — reajuste da assinatura **não muda sozinho** as assinaturas existentes no Mercado Pago: é preciso avisar o prestador com antecedência (prazo a definir com o jurídico) e atualizar cada assinatura
+
+#### 3.11.2 Preço do serviço
+
+- [ ] BACK — preço **obrigatório** (> 0) em todo serviço do prestador (`POST`/`PUT /providers/me/services`); some o "a combinar"
+- [ ] BACK — o preço de um serviço **não pode ser alterado** enquanto houver agendamento em aberto dele (`AWAITING_PAYMENT`, `PENDING`, `CONFIRMED`, `IN_PROGRESS`) → `409` com mensagem em português explicando o motivo
+- [ ] BACK — excluir serviço com agendamento em aberto também → `409`
+- [ ] BACK — o agendamento passa a exigir o serviço do catálogo do prestador (`providerServiceId`); o valor vem do catálogo, nunca do app
+- [ ] BACK — `finalPrice` informado na conclusão (3.4) deixa de existir: o valor é o do agendamento
+- [ ] FRONT — `prestador/servico`: preço obrigatório; com agendamento em aberto, campo bloqueado e aviso do motivo
+- [ ] FRONT — modal de "concluir" (3.4) não pede mais o valor
+
+#### 3.11.3 Pagamento no agendamento
+
+Novo fluxo de status:
+
+| De | Para | Quando |
+|---|---|---|
+| — | `AWAITING_PAYMENT` | cliente cria o agendamento |
+| `AWAITING_PAYMENT` | `PENDING` | webhook aprova o pagamento (o prestador só vê o pedido a partir daqui) |
+| `AWAITING_PAYMENT` | `EXPIRED` | pagamento não aprovado no prazo (prazo do Pix, a definir; sugestão 30 min) |
+| `PENDING` | `CONFIRMED` | prestador aceita |
+| `PENDING` / `CONFIRMED` | `CANCELLED` | cliente (regras da 3.11.4) ou prestador → reembolso |
+| `CONFIRMED` → `IN_PROGRESS` → `COMPLETED` | | igual à 3.4 |
+
+Valores de cada pagamento:
+
+```
+cliente paga      = preço do serviço + CLIENT_SERVICE_FEE            ex.: 100,00 + 0,99 = 100,99
+plataforma retém  = preço × PLATFORM_COMMISSION_PERCENT + taxa      ex.:  20,00 + 0,99 =  20,99
+prestador recebe  = preço − comissão − tarifa do Mercado Pago       ex.:  80,00 − tarifa MP
+```
+
+- [ ] BACK — criar o agendamento já inicia o pagamento (Pix ou Checkout Pro) com `application_fee`/`marketplace_fee` = comissão + taxa do cliente
+- [ ] BACK — horário fica reservado durante `AWAITING_PAYMENT`; ao expirar, libera e cancela o Pix no MP
+- [ ] BACK — `POST /payments` deixa de exigir `COMPLETED` (3.5); passa a exigir `AWAITING_PAYMENT`
+- [ ] BACK — avaliação (3.6) passa a depender de `COMPLETED`, não do pagamento (que agora vem antes)
+- [ ] FRONT — novo agendamento termina na tela de pagamento; a tela mostra **separados** o preço do serviço, a taxa de serviço e o total, antes de pagar (exigência de informação clara de preço, CDC e Decreto 7.962/2013)
+- [ ] FRONT — botão "Pagar" sai dos concluídos (`canPay`) e vai para `AWAITING_PAYMENT`
+- [ ] FRONT — prestador vê o valor líquido estimado em cada pedido
+
+#### 3.11.4 Cancelamento e reembolso
+
+| Situação | Reembolso ao cliente |
+|---|---|
+| Cliente cancela com **1 h ou mais** de antecedência | Total (serviço + taxa: devolver a taxa reduz o risco de questionamento pelo CDC; confirmar com o jurídico) |
+| Cliente cancela com **menos de 1 h** | **A definir** (3.11.6) — até lá o app **não permite** o cancelamento nessa janela e orienta a falar com o suporte |
+| Prestador recusa ou cancela, em qualquer momento | Total, incluindo a taxa |
+| Prestador não comparece | Total — fluxo de contestação a definir (3.11.6) |
+| Agendamento expira sem pagamento | Nada a devolver |
+
+- [ ] BACK — `PaymentGateway.refund(paymentId, amount?)`: estorno total ou parcial pelo MP, com chave de idempotência; status `REFUNDED`/`PARTIALLY_REFUNDED`
+- [ ] BACK — no split o MP devolve **proporcionalmente** da conta do prestador e da plataforma. Se o prestador não tiver saldo, o MP **não faz o estorno total**: a plataforma devolve a parte dela e o restante vira pendência a cobrar do prestador (tabela `refund_debts`, visível no painel admin)
+- [ ] BACK — antecedência calculada no servidor, no fuso `America/Sao_Paulo`, a partir de `scheduledDate` + `scheduledTime`
+- [ ] BACK — cancelamento e estorno na mesma operação; falha no estorno não perde o cancelamento: fica `REFUND_PENDING` e um job tenta de novo
+- [ ] BACK — tratar chargeback (webhook do MP): marca o pagamento, avisa o admin
+- [ ] FRONT — ao cancelar, mostrar quanto volta e em quanto tempo (Pix: na hora; cartão: depende da fatura)
+- [ ] PRODUTO — publicar a **Política de Cancelamento e Reembolso** (texto para o app e os Termos de Uso); revisão jurídica obrigatória antes de lançar, por causa do direito de arrependimento (art. 49 do CDC)
+
+#### 3.11.5 Assinatura do prestador
+
+| Plano | Preço/mês | O que dá |
+|---|---|---|
+| Básico | R$ 5,99 | Aparece nas buscas e recebe agendamentos |
+| Destaque | R$ 19,99 | Tudo do Básico + impulsionamento do perfil |
+| Premium | R$ 29,99 | Tudo do Destaque + prioridade no topo dos resultados |
+
+Regras:
+- Sem assinatura ativa **e** sem conta MP conectada (3.5), o prestador não aparece na busca e não recebe agendamento. Os agendamentos já pagos continuam valendo.
+- Cobrança mensal e recorrente pelo **Mercado Pago Assinaturas** (`/preapproval_plan` + `/preapproval`). O dinheiro vai para a conta da **plataforma**, não há split.
+- **Cancelar a qualquer momento, sem multa**, pelo próprio app, no mesmo lugar onde assinou. O plano fica ativo até o fim do mês já pago e não renova.
+- Antes de assinar, mostrar valor, periodicidade, renovação automática e como cancelar. Avisar por e-mail antes de cada renovação (prazo a definir).
+- Após 3 cobranças recusadas, o MP cancela a assinatura sozinho; o prestador sai da busca e é avisado.
+
+- [ ] BACK — `SubscriptionService`: planos do MP criados a partir das variáveis da 3.11.1; `POST /providers/me/subscription` `{ plan }` (devolve o link de checkout da assinatura), `GET /providers/me/subscription`, `PUT /providers/me/subscription` (trocar de plano), `DELETE /providers/me/subscription` (cancelar)
+- [ ] BACK — webhook de assinatura (`subscription_preapproval`, `subscription_authorized_payment`) com a mesma validação de assinatura do 4; status `ACTIVE`, `PAST_DUE`, `CANCELLED_PENDING_END` (ativa até o fim do período), `CANCELLED`
+- [ ] BACK — busca (`GET /providers`) filtra assinatura ativa e ordena por plano (Premium > Destaque > Básico) **dentro do raio**; regra exata de peso entre plano, distância e nota a definir (3.11.6)
+- [ ] BACK — histórico de cobranças da assinatura (`GET /providers/me/subscription/invoices`)
+- [ ] FRONT — tela **Minha assinatura** (Serviços ou Perfil do prestador): plano atual, próxima cobrança, histórico, trocar de plano, cancelar (com confirmação, sem etapas de retenção que dificultem)
+- [ ] FRONT — prestador sem assinatura vê aviso em Pedidos e Serviços (como hoje com a conta MP)
+- [ ] FRONT — selo visual para perfis Destaque/Premium na busca (rotulado como "Patrocinado" ou equivalente, para não enganar o cliente)
+- [ ] RISCO — **lojas de aplicativo:** Apple e Google podem exigir compra dentro do app (IAP, com taxa de 15–30%) para assinatura que libera recurso digital no app. O GetNinjas, por exemplo, vende créditos para profissionais via compra no app. Verificar antes de publicar: regras atuais da App Store/Google Play no Brasil e a alternativa de assinar pela web
+
+#### 3.11.6 A definir
+
+- [ ] Cliente cancela com **menos de 1 h** do horário: reembolso parcial? Taxa fixa ao prestador pelo deslocamento? Nenhum reembolso? (avaliar o limite do art. 49 do CDC quando a compra foi feita há menos de 7 dias)
+- [ ] Prestador não comparece ou cancela em cima da hora: penalidade? Suspensão após N ocorrências?
+- [ ] Serviço maior que o previsto (material, horas extras): como cobrar a diferença dentro do app sem quebrar o "preço fixo"?
+- [ ] Quem paga a tarifa do Mercado Pago (por padrão sai da parte do prestador)
+- [ ] Dinheiro do split cai na conta do prestador na hora do pagamento, antes do serviço: verificar com o MP se dá para liberar só depois da conclusão (sem a plataforma virar custodiante)
+- [ ] Peso do plano na ordenação da busca versus distância e nota
+- [ ] Período de teste grátis para prestadores novos?
+- [ ] Troca de plano: imediata com cobrança proporcional, ou no próximo ciclo?
+- [ ] Pix na assinatura (Pix Automático) além do cartão: o MP suporta?
+- [ ] Prazos: expiração do pagamento pendente, aviso de renovação, aviso de reajuste
+
+**Aceite:** cliente agenda e paga (Pix sandbox) → prestador vê o pedido; cliente cancela com mais de 1 h → estorno aparece no MP; prestador sem assinatura some da busca; cancelar a assinatura mantém o perfil ativo até o fim do mês pago.
+
+**Fontes (pesquisa de 2026-11-29):**
+- Mercado Pago: [API de Assinaturas](https://www.mercadopago.com.br/developers/pt/reference/online-payments/subscriptions/overview) · [cobranças recusadas e cancelamento automático](https://www.mercadopago.com.br/developers/pt/docs/subscriptions/integration-configuration/subscription-no-associated-plan/authorized-payments) · [split marketplace (estorno proporcional e saldo do vendedor)](https://www.mercadopago.com.br/developers/en/docs/split-payments/split-1-1/integration-configuration/integrate-marketplace) · [reembolso de order](https://www.mercadopago.com.br/developers/pt/reference/online-payments/checkout-api/split-payments-1n/refund-order/post) · [avisar renovação automática](https://www.mercadopago.com.br/blog/notificar-clientes-renovacao-automatica)
+- Consumidor: [Decreto 7.962/2013](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm) · [Idec — renovação automática](https://www.idec.org.br/em-acao/em-foco/renovacao-automatica-de-assinaturas-e-considerada-pratica-abusiva) · CDC (Lei 8.078/1990), arts. 6º, 31, 42, 49 e 51
+- Mercado: [GetNinjas vende créditos por compra no app (App Store)](https://apps.apple.com/BR/app/id969564418) · [Triider: comissão e preço fixo](https://www.jornaldocomercio.com/2017/11/ge/noticias/599181-tinder-dos-servicos-une-profissionais-e-consumidores.html)
+- Demais fontes (tributário, NFS-e, LGPD, ferramentas): [`PLATAFORMA-ADMIN.md`](PLATAFORMA-ADMIN.md#fontes)
+
 ---
 
 ## 4. Pendências de backend que bloqueiam (segurança)
@@ -568,5 +697,7 @@ Qualquer outra combinação → `409 Conflict`.
 8. Avaliações (3.6)
 9. Notificações (3.7)
 10. Perfil e upload (3.8, 3.9)
+11. Modelo de cobrança: pagamento no agendamento, cancelamento/reembolso e assinatura (3.11)
+12. Painel administrativo ([`PLATAFORMA-ADMIN.md`](PLATAFORMA-ADMIN.md))
 
 Cada item entra com seus testes unitários (regra do CLAUDE.md).

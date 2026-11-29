@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
 import org.springframework.http.HttpStatus
@@ -31,8 +32,9 @@ class BookingServiceTest {
     private val paymentRepository = mockk<PaymentRepository>()
     private val readiness = mockk<PaymentReadiness>()
     private val reviewRepository = mockk<ReviewRepository>()
+    private val events = mockk<ApplicationEventPublisher>(relaxed = true)
     private val service = BookingService(
-        bookingRepository, userRepository, providerRepository, mockk(), paymentRepository, readiness, reviewRepository
+        bookingRepository, userRepository, providerRepository, mockk(), paymentRepository, readiness, reviewRepository, events
     )
 
     private fun givenBooking(status: BookingStatus): Booking {
@@ -226,5 +228,27 @@ class BookingServiceTest {
 
         assertEquals(BookingStatus.PENDING, result.status)
         assertFalse(result.paid)
+    }
+
+    @Test
+    fun `mudar o status publica o evento com quem mudou`() {
+        val booking = givenBooking(BookingStatus.PENDING)
+
+        update(booking, booking.provider.user.id, BookingStatus.CONFIRMED)
+
+        verify {
+            events.publishEvent(
+                BookingStatusChangedEvent(booking.id, BookingStatus.PENDING, BookingStatus.CONFIRMED, byProvider = true)
+            )
+        }
+    }
+
+    @Test
+    fun `transicao recusada nao publica evento`() {
+        val booking = givenBooking(BookingStatus.PENDING)
+
+        assertThrows<ApiException> { update(booking, booking.client.id, BookingStatus.CONFIRMED) }
+
+        verify(exactly = 0) { events.publishEvent(any<Any>()) }
     }
 }

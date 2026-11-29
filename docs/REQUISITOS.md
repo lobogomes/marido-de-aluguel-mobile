@@ -456,10 +456,44 @@ Fluxo: serviço concluído → cliente paga → cliente avalia (uma vez por agen
 
 ### 3.7 Notificações
 
-- [ ] BACK — implementar `NotificationService` (FCM + e-mail) e chamá-lo nas mudanças de status e no pagamento aprovado
-- [ ] BACK — endpoint para registrar o token do dispositivo (`POST /users/me/devices`)
-- [ ] FRONT — `expo-notifications`: pedir permissão, obter token, enviar ao backend
-- [ ] FRONT — tocar na notificação abre o agendamento
+**Decisão (2026-11-29):** push pelo **Expo Push Service**. O backend manda para o Expo, que entrega via FCM (Android) e APNs (iOS). Mandar direto ao FCM não chegaria ao iOS (o token do iOS é de APNs), e assim o backend não guarda segredo do Firebase. O FCM continua sendo o transporte no Android: a chave dele vai para o EAS. Troca fácil: `PushGateway` é uma interface.
+
+| Quando | Quem recebe | Push | E-mail |
+|---|---|---|---|
+| Novo pedido | prestador | ✔ | ✔ |
+| Pedido confirmado / iniciado | cliente | ✔ | — |
+| Serviço concluído (hora de pagar) | cliente | ✔ (abre o pagamento) | ✔ |
+| Recusado pelo prestador / cancelado pelo cliente | a outra parte | ✔ | ✔ |
+| Pagamento aprovado | cliente e prestador (com o valor líquido) | ✔ | ✔ |
+| Nova avaliação | prestador | ✔ | — |
+| Perfil criado sem Mercado Pago | prestador | ✔ | ✔ |
+
+- [x] BACK — `NotificationService` (push + e-mail) acionado por eventos de domínio (`BookingCreatedEvent`, `BookingStatusChangedEvent`, `PaymentApprovedEvent`, `ReviewCreatedEvent`, `ProviderProfileCreatedEvent`) **depois do commit** e em segundo plano; falha de envio só vai para o log
+- [x] BACK — `POST /users/me/devices` `{ token, platform }` e `DELETE /users/me/devices?token=`; token que o Expo diz não existir mais é apagado
+- [x] BACK — e-mail com template Thymeleaf (`templates/email/notification.html`), textos em `NotificationMessages`
+- [x] FRONT — `expo-notifications`: pede permissão, obtém o token e envia ao backend ao entrar; logout desregistra (`PushService`)
+- [x] FRONT — tocar na notificação abre a tela certa (pagamento, agendamentos, pedidos ou serviços), também com o app fechado
+- [ ] FRONT — preferências de notificação (3.8)
+- [ ] BACK — conferir os *receipts* do Expo (hoje só os *tickets* do envio)
+
+#### Configurar push e e-mail
+
+1. **EAS:** `npx eas init` no `frontend` (grava `extra.eas.projectId` no `app.json`; sem ele o app não pede token).
+2. **Android (FCM):** criar o projeto no Firebase, baixar o `google-services.json` para `frontend/` (com `"android": { "googleServicesFile": "./google-services.json" }` no `app.json`) e subir a chave da conta de serviço do FCM V1 no EAS (`eas credentials`).
+3. **iOS (APNs):** `eas credentials` gera ou usa a chave APNs da conta Apple Developer.
+4. **Testar em build de desenvolvimento** (`eas build --profile development`): o Expo Go não recebe push remoto no Android.
+5. **E-mail:** SMTP de um serviço transacional (Brevo, Resend, SES…):
+
+| Variável | O que é |
+|---|---|
+| `MAIL_ENABLED` | `true` para enviar (padrão `false`: só registra no log) |
+| `MAIL_HOST` / `MAIL_PORT` | Servidor SMTP |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | Credenciais SMTP |
+| `MAIL_FROM` | Remetente, ex.: `Marido de Aluguel <nao-responda@seudominio.com.br>` (domínio com SPF/DKIM) |
+| `EXPO_ACCESS_TOKEN` | Só se ligar o "Enhanced security for push" no projeto Expo |
+| `PUSH_ENABLED` | `false` desliga o push (padrão `true`) |
+
+_Implementado em `feat/notifications` com testes unitários. Nada foi enviado de verdade: faltam o projeto EAS/Firebase e o SMTP._
 
 ### 3.8 Perfil — 8 itens do menu sem ação
 

@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import java.math.BigDecimal
 import java.util.Optional
@@ -27,7 +28,8 @@ class ReviewServiceTest {
     private val bookingRepository = mockk<BookingRepository>()
     private val userRepository = mockk<UserRepository>()
     private val paymentRepository = mockk<PaymentRepository>()
-    private val service = ReviewService(reviewRepository, bookingRepository, userRepository, mockk(), paymentRepository)
+    private val events = mockk<ApplicationEventPublisher>(relaxed = true)
+    private val service = ReviewService(reviewRepository, bookingRepository, userRepository, mockk(), paymentRepository, events)
 
     init {
         every { reviewRepository.save(any()) } answers { firstArg() }

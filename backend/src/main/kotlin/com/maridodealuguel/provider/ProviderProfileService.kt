@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.PositiveOrZero
 import jakarta.validation.constraints.Size
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -53,7 +54,8 @@ class ProviderProfileService(
     private val providerServiceEntityRepository: ProviderServiceEntityRepository,
     private val categoryRepository: ServiceCategoryRepository,
     private val userRepository: UserRepository,
-    private val providerService: ProviderService
+    private val providerService: ProviderService,
+    private val events: ApplicationEventPublisher
 ) {
 
     fun getMyProfile(userId: UUID): ProviderSummaryResponse = providerService.summaryOf(findOwn(userId))
@@ -68,7 +70,9 @@ class ProviderProfileService(
             .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Usuário não encontrado.") }
 
         val provider = Provider(user = user).apply { applyFrom(request) }
-        return providerService.summaryOf(providerRepository.save(provider))
+        val saved = providerRepository.save(provider)
+        events.publishEvent(ProviderProfileCreatedEvent(saved.id))
+        return providerService.summaryOf(saved)
     }
 
     @Transactional

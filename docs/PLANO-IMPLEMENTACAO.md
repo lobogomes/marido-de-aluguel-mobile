@@ -31,11 +31,11 @@ Autenticacao e autorizacao via **OAuth2.0** (decisao 2026-11-26): Spring Authori
 - [x] T1.5 Integrar tela Buscar com ProviderService (server-side search)
 - [x] T1.6 Lado do prestador: perfil + servicos (`/providers/me`), tabs proprias, pedidos recebidos com aceitar/recusar/iniciar/concluir
 
-### Fase 2 — Pagamento e Notificacoes ⬜ PENDENTE
+### Fase 2 — Pagamento e Notificacoes ✅ IMPLEMENTADA (falta testar com credenciais reais)
 - [x] T2.1 Integrar Mercado Pago no backend (Pix + Checkout Pro com split; OAuth do prestador) — falta testar com credenciais reais
 - [x] T2.2 Criar PaymentService no frontend (QR Pix, Checkout Pro, polling; conta de recebimento do prestador)
-- [ ] T2.3 Integrar Firebase Cloud Messaging (backend + expo-notifications)
-- [ ] T2.4 Integrar Spring Mail com templates Thymeleaf
+- [x] T2.3 Push (Expo Push Service → FCM/APNs) backend + expo-notifications — falta projeto EAS/Firebase para testar
+- [x] T2.4 Integrar Spring Mail com templates Thymeleaf — falta SMTP para testar
 
 ### Fase 3 — Funcionalidades Complementares ⬜ PENDENTE
 - [ ] T3.1 Tela de Editar Perfil (upload avatar via expo-image-picker + Firebase Storage)

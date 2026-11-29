@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import java.math.BigDecimal
 import java.util.Optional
@@ -24,8 +25,9 @@ class ProviderProfileServiceTest {
     private val categoryRepository = mockk<ServiceCategoryRepository>()
     private val userRepository = mockk<UserRepository>()
     private val providerService = mockk<ProviderService>()
+    private val events = mockk<ApplicationEventPublisher>(relaxed = true)
     private val service = ProviderProfileService(
-        providerRepository, serviceRepository, categoryRepository, userRepository, providerService
+        providerRepository, serviceRepository, categoryRepository, userRepository, providerService, events
     )
 
     private val summary = mockk<ProviderSummaryResponse>()
@@ -55,6 +57,7 @@ class ProviderProfileServiceTest {
         assertEquals(user.id, saved.captured.user.id)
         assertEquals("Eletricista", saved.captured.bio)
         assertEquals(-23.5, saved.captured.latitude)
+        verify { events.publishEvent(ProviderProfileCreatedEvent(saved.captured.id)) }
     }
 
     @Test

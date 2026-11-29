@@ -1,77 +1,44 @@
 package com.maridodealuguel.notification
 
+import com.maridodealuguel.user.User
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import java.util.UUID
 
+/**
+ * Entrega uma [Notification] a um usuário: push em todos os aparelhos dele e, se houver, e-mail.
+ * Falha de envio só vai para o log: notificação nunca derruba a operação que a gerou.
+ */
 @Service
-class NotificationService {
+class NotificationService(
+    private val devices: DeviceService,
+    private val pushGateway: PushGateway,
+    private val emailSender: EmailSender,
+    private val properties: NotificationProperties
+) {
 
     private val logger = LoggerFactory.getLogger(NotificationService::class.java)
 
-    /**
-     * Send a push notification to a specific user.
-     * TODO: Integrate with Firebase Cloud Messaging (FCM) or similar service.
-     */
-    fun sendPushNotification(userId: UUID, title: String, body: String, data: Map<String, String>? = null) {
-        logger.info("Push notification to user $userId: [$title] $body")
-        // TODO: Implement FCM integration
+    fun notify(user: User, notification: Notification) {
+        sendPush(user, notification.push)
+        notification.email?.let { sendEmail(user, it) }
     }
 
-    /**
-     * Send an email notification.
-     * TODO: Integrate with Spring Mail or a transactional email service.
-     */
-    fun sendEmailNotification(to: String, subject: String, body: String) {
-        logger.info("Email notification to $to: [$subject] $body")
-        // TODO: Implement email sending via Spring Mail
+    private fun sendPush(user: User, message: PushMessage) {
+        if (!properties.push.enabled) return
+        val tokens = devices.tokensOf(user.id)
+        if (tokens.isEmpty()) return
+        try {
+            devices.removeInvalid(pushGateway.send(tokens, message))
+        } catch (e: Exception) {
+            logger.warn("Falha ao enviar push para o usuário {}: {}", user.id, e.message)
+        }
     }
 
-    /**
-     * Notify provider of a new booking request.
-     */
-    fun notifyNewBooking(providerUserId: UUID, bookingId: UUID, serviceName: String) {
-        sendPushNotification(
-            userId = providerUserId,
-            title = "Novo pedido de servico",
-            body = "Voce recebeu um novo pedido: $serviceName",
-            data = mapOf("bookingId" to bookingId.toString(), "type" to "NEW_BOOKING")
-        )
-    }
-
-    /**
-     * Notify client that the booking status has changed.
-     */
-    fun notifyBookingStatusChange(clientUserId: UUID, bookingId: UUID, status: String) {
-        sendPushNotification(
-            userId = clientUserId,
-            title = "Atualizacao do servico",
-            body = "O status do seu servico foi atualizado para: $status",
-            data = mapOf("bookingId" to bookingId.toString(), "type" to "BOOKING_STATUS")
-        )
-    }
-
-    /**
-     * Notify provider of a new review.
-     */
-    fun notifyNewReview(providerUserId: UUID, rating: Int) {
-        sendPushNotification(
-            userId = providerUserId,
-            title = "Nova avaliacao",
-            body = "Voce recebeu uma avaliacao de $rating estrelas!",
-            data = mapOf("type" to "NEW_REVIEW")
-        )
-    }
-
-    /**
-     * Notify client that payment was confirmed.
-     */
-    fun notifyPaymentConfirmed(clientUserId: UUID, bookingId: UUID) {
-        sendPushNotification(
-            userId = clientUserId,
-            title = "Pagamento confirmado",
-            body = "Seu pagamento foi confirmado com sucesso!",
-            data = mapOf("bookingId" to bookingId.toString(), "type" to "PAYMENT_CONFIRMED")
-        )
+    private fun sendEmail(user: User, email: EmailMessage) {
+        try {
+            emailSender.send(user.email, user.name, email)
+        } catch (e: Exception) {
+            logger.warn("Falha ao enviar e-mail para o usuário {}: {}", user.id, e.message)
+        }
     }
 }

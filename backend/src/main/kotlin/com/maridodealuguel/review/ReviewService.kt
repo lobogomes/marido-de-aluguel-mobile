@@ -14,6 +14,7 @@ import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -47,7 +48,8 @@ class ReviewService(
     private val bookingRepository: BookingRepository,
     private val userRepository: UserRepository,
     private val providerRepository: ProviderRepository,
-    private val paymentRepository: PaymentRepository
+    private val paymentRepository: PaymentRepository,
+    private val events: ApplicationEventPublisher
 ) {
 
     /** Avaliação depois do serviço concluído **e pago** (o fluxo do app: conclui → paga → avalia). */
@@ -88,6 +90,7 @@ class ReviewService(
         )
 
         val saved = reviewRepository.save(review)
+        events.publishEvent(ReviewCreatedEvent(saved.id))
         return saved.toResponse()
     }
 

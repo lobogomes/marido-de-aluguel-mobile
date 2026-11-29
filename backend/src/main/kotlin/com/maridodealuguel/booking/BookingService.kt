@@ -11,6 +11,7 @@ import com.maridodealuguel.review.ReviewRepository
 import com.maridodealuguel.user.UserRepository
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
@@ -78,7 +79,8 @@ class BookingService(
     private val categoryRepository: ServiceCategoryRepository,
     private val paymentRepository: PaymentRepository,
     private val paymentReadiness: PaymentReadiness,
-    private val reviewRepository: ReviewRepository
+    private val reviewRepository: ReviewRepository,
+    private val events: ApplicationEventPublisher
 ) {
 
     @Transactional
@@ -118,6 +120,7 @@ class BookingService(
         )
 
         val saved = bookingRepository.save(booking)
+        events.publishEvent(BookingCreatedEvent(saved.id))
         return saved.toResponse(paid = false, reviewed = false)
     }
 
@@ -210,8 +213,10 @@ class BookingService(
             throw ApiException(HttpStatus.BAD_REQUEST, "O valor final só pode ser informado ao concluir o serviço.")
         }
 
+        val previous = booking.status
         booking.status = request.status
         val saved = bookingRepository.save(booking)
+        events.publishEvent(BookingStatusChangedEvent(saved.id, previous, saved.status, actor == BookingActor.PROVIDER))
         return saved.toResponse(paid = isPaid(saved.id), reviewed = isReviewed(saved.id))
     }
 

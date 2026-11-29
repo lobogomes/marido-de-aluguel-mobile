@@ -8,6 +8,7 @@ import { ProviderServiceProvider } from '../src/services/ProviderService';
 import { ProviderProfileServiceProvider } from '../src/services/ProviderProfileService';
 import { PaymentServiceProvider } from '../src/services/PaymentService';
 import { ReviewServiceProvider } from '../src/services/ReviewService';
+import { PushServiceProvider } from '../src/services/PushService';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StyleSheet } from 'react-native';
 
@@ -15,6 +16,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <AuthServiceProvider>
+        <PushServiceProvider>
         <LocationServiceProvider>
         <CategoryServiceProvider>
         <ProviderServiceProvider>
@@ -55,6 +57,7 @@ export default function RootLayout() {
         </ProviderServiceProvider>
         </CategoryServiceProvider>
         </LocationServiceProvider>
+        </PushServiceProvider>
       </AuthServiceProvider>
     </GestureHandlerRootView>
   );

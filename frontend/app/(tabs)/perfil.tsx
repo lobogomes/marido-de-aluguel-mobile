@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
 import { useAuthService } from '../../src/services/AuthService';
+import { usePushService } from '../../src/services/PushService';
 import { useBookingStats } from '../../src/services/useBookingStats';
 import { useProviderProfileService } from '../../src/services/ProviderProfileService';
 import { StarRating } from '../../src/components/StarRating';
@@ -36,6 +37,7 @@ function MenuItem({ icon, label, onPress, danger, value }: MenuItemProps) {
 
 export default function PerfilScreen() {
   const { user, logout } = useAuthService();
+  const { unregister } = usePushService();
   const isProvider = user?.type === 'prestador';
   const stats = useBookingStats(isProvider ? 'prestador' : 'cliente');
   // A nota é do perfil de prestador; cliente não tem avaliação.
@@ -46,7 +48,12 @@ export default function PerfilScreen() {
   function handleLogout() {
     Alert.alert('Sair', 'Deseja sair da sua conta?', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: () => { logout(); router.replace('/(auth)/login'); } },
+      {
+        text: 'Sair',
+        style: 'destructive',
+        // Desliga o push deste aparelho antes de apagar o token de acesso.
+        onPress: async () => { await unregister(); logout(); router.replace('/(auth)/login'); },
+      },
     ]);
   }
 

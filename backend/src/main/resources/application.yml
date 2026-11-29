@@ -70,6 +70,16 @@ app:
     sandbox: ${MP_SANDBOX:true}
     token-encryption-key: ${MP_TOKEN_ENCRYPTION_KEY:}
 
+  # Notificações: push pelo Expo Push Service (o app manda o token em POST /users/me/devices)
+  # e e-mail por SMTP (spring.mail.*). E-mail fica desligado até MAIL_ENABLED=true.
+  notifications:
+    push:
+      enabled: ${PUSH_ENABLED:true}
+      expo-access-token: ${EXPO_ACCESS_TOKEN:}
+    email:
+      enabled: ${MAIL_ENABLED:false}
+      from: ${MAIL_FROM:Marido de Aluguel <nao-responda@maridodealuguel.com.br>}
+
 springdoc:
   api-docs:
     path: /v3/api-docs

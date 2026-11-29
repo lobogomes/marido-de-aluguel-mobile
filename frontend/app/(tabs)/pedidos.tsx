@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Alert, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Alert, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router } from 'expo-router';
 import { Colors } from '../../src/constants/colors';
 import { useBookingService } from '../../src/services/BookingService';
 import { useBookings } from '../../src/services/useBookings';
+import { useSellerAccount } from '../../src/services/useSellerAccount';
 import { useProviderProfileService } from '../../src/services/ProviderProfileService';
 import { errorMessage } from '../../src/services/errorMessage';
 import { BookingCard, BookingCardAction } from '../../src/components/BookingCard';
@@ -63,6 +65,8 @@ function ReceivedOrders() {
   const [activeTab, setActiveTab] = useState(0);
   const { changeStatus } = useBookingService();
   const list = useBookings('prestador', TABS[activeTab].statuses);
+  // Sem conta conectada o cliente não consegue pagar; avisa antes de o prestador concluir serviços.
+  const seller = useSellerAccount();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [completing, setCompleting] = useState<Booking | null>(null);
 
@@ -106,6 +110,13 @@ function ReceivedOrders() {
 
   return (
     <>
+      {seller.account && !seller.account.connected && (
+        <TouchableOpacity style={styles.banner} onPress={() => router.push('/(tabs)/servicos')} accessibilityRole="button">
+          <Ionicons name="alert-circle" size={18} color={Colors.warning} />
+          <Text style={styles.bannerText}>Conecte sua conta do Mercado Pago para receber pelos serviços.</Text>
+          <Ionicons name="chevron-forward" size={16} color={Colors.textSecondary} />
+        </TouchableOpacity>
+      )}
       <StatusTabs
         labels={TABS.map(t => t.label)}
         active={activeTab}
@@ -132,4 +143,13 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
   header: { paddingHorizontal: 20, paddingVertical: 16, backgroundColor: Colors.white },
   title: { fontSize: 22, fontWeight: '800', color: Colors.textPrimary },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFF7E6',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  bannerText: { flex: 1, fontSize: 13, color: Colors.textPrimary, fontWeight: '600' },
 });

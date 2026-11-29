@@ -57,10 +57,18 @@ app:
       private-key: ${AUTH_RSA_PRIVATE_KEY:}
       public-key: ${AUTH_RSA_PUBLIC_KEY:}
 
+  # Mercado Pago (split/marketplace). Sem credenciais o app sobe, mas conectar conta e pagar
+  # respondem 503/409. Credenciais de teste: painel do MP → Suas integrações → Credenciais de teste.
   mercadopago:
-    access-token: ${MP_ACCESS_TOKEN:TEST-0000000000000000-000000-00000000000000000000000000000000-000000000}
+    access-token: ${MP_ACCESS_TOKEN:}
+    client-id: ${MP_CLIENT_ID:}
+    client-secret: ${MP_CLIENT_SECRET:}
     webhook-secret: ${MP_WEBHOOK_SECRET:}
     notification-url: ${MP_NOTIFICATION_URL:http://localhost:8080/api/payments/webhook}
+    public-base-url: ${MP_PUBLIC_BASE_URL:http://localhost:8080}
+    marketplace-fee-percent: ${MP_MARKETPLACE_FEE_PERCENT:5}
+    sandbox: ${MP_SANDBOX:true}
+    token-encryption-key: ${MP_TOKEN_ENCRYPTION_KEY:}
 
 springdoc:
   api-docs:

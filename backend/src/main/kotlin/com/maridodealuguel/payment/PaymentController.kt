@@ -34,6 +34,7 @@ class PaymentController(
         @RequestHeader("x-request-id", required = false) requestId: String?,
         @RequestParam("data.id", required = false) dataIdParam: String?,
         @RequestParam("type", required = false) typeParam: String?,
+        @RequestParam("ref", required = false) reference: String?,
         @RequestBody(required = false) payload: WebhookPayload?
     ): ResponseEntity<Void> {
         paymentService.processWebhook(
@@ -42,7 +43,8 @@ class PaymentController(
                 requestId = requestId,
                 // A assinatura do MP é calculada sobre o data.id da query string.
                 dataId = dataIdParam ?: payload?.data?.id,
-                type = typeParam ?: payload?.type
+                type = typeParam ?: payload?.type,
+                reference = reference
             )
         )
         return ResponseEntity.ok().build()

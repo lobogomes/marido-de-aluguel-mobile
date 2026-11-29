@@ -1,40 +1,42 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  SafeAreaView, Alert, ActivityIndicator,
+  ActivityIndicator, Image, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
+import * as WebBrowser from 'expo-web-browser';
 import { Colors } from '../../src/constants/colors';
 import { useBookingService } from '../../src/services/BookingService';
-import { Booking, PaymentMethod } from '../../src/types';
+import { usePayment } from '../../src/services/usePayment';
 import { errorMessage } from '../../src/services/errorMessage';
 import { ErrorState } from '../../src/components/ErrorState';
 import { LoadingState } from '../../src/components/LoadingState';
+import { Booking, Payment, PaymentOption } from '../../src/types';
 import { bookingPrice, canPay } from '../../src/utils/bookingRules';
 import { formatCurrency, formatSchedule } from '../../src/utils/format';
+import { formatExpiryTime, isPaymentOpen } from '../../src/utils/paymentRules';
 
-const PAYMENT_METHODS: PaymentMethod[] = [
-  { id: 'pix', type: 'pix', label: 'PIX', icon: 'qr-code', last4: undefined },
-  { id: 'credit1', type: 'credito', label: 'Cartão de crédito', icon: 'card', last4: '4242' },
-  { id: 'debit1', type: 'debito', label: 'Cartão de débito', icon: 'card-outline', last4: '1234' },
+const OPTIONS: { id: PaymentOption; label: string; description: string; icon: 'qr-code' | 'card' }[] = [
+  { id: 'pix', label: 'Pix', description: 'Aprovação na hora, pelo app do seu banco', icon: 'qr-code' },
+  { id: 'cartao', label: 'Cartão', description: 'Crédito ou débito no site seguro do Mercado Pago', icon: 'card' },
 ];
 
+/** Pagamento depois do serviço concluído: Pix no app ou cartão pelo Checkout Pro. */
 export default function PagamentoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { getBooking } = useBookingService();
   const [booking, setBooking] = useState<Booking | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const [selectedMethod, setSelectedMethod] = useState<string>('pix');
-  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const { payment, loading, starting, error, start } = usePayment(id);
+  const [option, setOption] = useState<PaymentOption>('pix');
 
   const load = useCallback(async () => {
-    setError(null);
+    setLoadError(null);
     try {
       setBooking(await getBooking(id));
     } catch (e) {
-      setError(errorMessage(e));
+      setLoadError(errorMessage(e));
     }
   }, [id, getBooking]);
 
@@ -42,195 +44,199 @@ export default function PagamentoScreen() {
     load();
   }, [load]);
 
-  if (!booking) {
-    return error ? <ErrorState message={error} onRetry={load} fullScreen /> : <LoadingState fullScreen />;
+  if (!booking || loading) {
+    return loadError ? <ErrorState message={loadError} onRetry={load} fullScreen /> : <LoadingState fullScreen />;
+  }
+
+  if (payment?.status === 'aprovado' || booking.paid) {
+    return (
+      <Message
+        icon="checkmark-circle"
+        color={Colors.success}
+        title="Pagamento confirmado!"
+        text={`Obrigado! ${booking.provider.name} já recebeu a confirmação.`}
+      />
+    );
   }
 
   if (!canPay(booking)) {
     return (
-      <View style={styles.center}>
-        <Text>
-          {booking.paid ? 'Este agendamento já está pago.' : 'O pagamento é liberado depois que o serviço for concluído.'}
-        </Text>
-        <TouchableOpacity onPress={() => router.replace('/(tabs)/agendamentos')}>
-          <Text style={{ color: Colors.primary }}>Ver agendamentos</Text>
-        </TouchableOpacity>
-      </View>
+      <Message
+        icon="time-outline"
+        color={Colors.textSecondary}
+        title="Ainda não é hora de pagar"
+        text="O pagamento é liberado depois que o profissional concluir o serviço."
+      />
     );
   }
 
-  const total = formatCurrency(bookingPrice(booking));
-
-  // TODO(3.5): PaymentService + POST /payments (Pix/Checkout Pro do Mercado Pago) e polling do status.
-  function handlePagar() {
-    Alert.alert('Em breve', 'O pagamento pelo app ainda não está disponível.');
+  async function payWith(chosen: PaymentOption) {
+    setOption(chosen);
+    const started = await start(chosen);
+    if (started?.option === 'cartao' && started.checkoutUrl) {
+      await WebBrowser.openBrowserAsync(started.checkoutUrl);
+    }
   }
 
-  const urgencyLabels: Record<string, string> = {
-    normal: 'Normal',
-    urgente: 'Urgente',
-    emergencia: 'Emergência',
-  };
+  const open = payment && isPaymentOpen(payment) ? payment : null;
+  const total = formatCurrency(bookingPrice(booking));
 
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn} accessibilityLabel="Fechar">
           <Ionicons name="close" size={24} color={Colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Pagamento</Text>
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Order summary */}
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Resumo do serviço</Text>
-
-          <View style={styles.summaryItem}>
-            <Ionicons name="person-outline" size={18} color={Colors.textSecondary} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.summaryLabel}>Profissional</Text>
-              <Text style={styles.summaryValue}>{booking.provider.name}</Text>
-            </View>
-          </View>
-
-          <View style={styles.summaryItem}>
-            <Ionicons name="construct-outline" size={18} color={Colors.textSecondary} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.summaryLabel}>Serviço</Text>
-              <Text style={styles.summaryValue}>{booking.service}</Text>
-            </View>
-          </View>
-
-          <View style={styles.summaryItem}>
-            <Ionicons name="calendar-outline" size={18} color={Colors.textSecondary} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.summaryLabel}>Data e horário</Text>
-              <Text style={styles.summaryValue}>{formatSchedule(booking.scheduledDate, booking.scheduledTime)}</Text>
-            </View>
-          </View>
-
-          <View style={styles.summaryItem}>
-            <Ionicons name="location-outline" size={18} color={Colors.textSecondary} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.summaryLabel}>Endereço</Text>
-              <Text style={styles.summaryValue} numberOfLines={2}>{booking.address}</Text>
-            </View>
-          </View>
-
-          <View style={[styles.summaryItem, { borderBottomWidth: 0 }]}>
-            <Ionicons
-              name="warning-outline"
-              size={18}
-              color={Colors.urgency[booking.urgency]}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.summaryLabel}>Urgência</Text>
-              <Text style={[styles.summaryValue, { color: Colors.urgency[booking.urgency] }]}>
-                {urgencyLabels[booking.urgency]}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Payment methods */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Forma de pagamento</Text>
-          {PAYMENT_METHODS.map(method => (
-            <TouchableOpacity
-              key={method.id}
-              style={[styles.methodItem, selectedMethod === method.id && styles.methodItemActive]}
-              onPress={() => setSelectedMethod(method.id)}
-            >
-              <View style={[styles.methodIcon, selectedMethod === method.id && styles.methodIconActive]}>
-                <Ionicons
-                  name={method.icon as any}
-                  size={22}
-                  color={selectedMethod === method.id ? Colors.white : Colors.primary}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.methodLabel, selectedMethod === method.id && { color: Colors.primary }]}>
-                  {method.label}
-                </Text>
-                {method.last4 && (
-                  <Text style={styles.methodSub}>···· ···· ···· {method.last4}</Text>
-                )}
-                {method.type === 'pix' && (
-                  <Text style={styles.methodSub}>Pagamento instantâneo</Text>
-                )}
-              </View>
-              {selectedMethod === method.id ? (
-                <Ionicons name="checkmark-circle" size={22} color={Colors.primary} />
-              ) : (
-                <Ionicons name="radio-button-off" size={22} color={Colors.border} />
-              )}
-            </TouchableOpacity>
-          ))}
-
-          <TouchableOpacity style={styles.addCardBtn}>
-            <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
-            <Text style={styles.addCardText}>Adicionar cartão</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Total */}
-        <View style={[styles.card, { marginBottom: 100 }]}>
-          <Text style={styles.cardTitle}>Valor total</Text>
+          <Text style={styles.cardTitle}>{booking.service}</Text>
+          <Text style={styles.meta}>{booking.provider.name}</Text>
+          <Text style={styles.meta}>{formatSchedule(booking.scheduledDate, booking.scheduledTime)}</Text>
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Serviço</Text>
+            <Text style={styles.totalLabel}>Total</Text>
             <Text style={styles.totalValue}>{total}</Text>
           </View>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Taxa de serviço</Text>
-            <Text style={styles.totalValue}>R$ 0,00</Text>
-          </View>
-          <View style={[styles.totalRow, styles.totalFinal]}>
-            <Text style={styles.totalFinalLabel}>Total</Text>
-            <Text style={styles.totalFinalValue}>{total}</Text>
-          </View>
-
-          {selectedMethod === 'pix' && (
-            <View style={styles.pixInfo}>
-              <Ionicons name="information-circle-outline" size={16} color={Colors.info} />
-              <Text style={styles.pixInfoText}>
-                Após confirmar, você receberá o QR Code do PIX para efetuar o pagamento.
-              </Text>
-            </View>
-          )}
         </View>
+
+        {open?.option === 'pix' ? (
+          <PixPanel payment={open} onSwitch={() => payWith('cartao')} />
+        ) : open?.option === 'cartao' && open.checkoutUrl ? (
+          <CheckoutPanel url={open.checkoutUrl} />
+        ) : (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Como você quer pagar?</Text>
+            {payment?.status === 'recusado' ? (
+              <Text style={styles.warning}>O último pagamento não foi aprovado. Tente de novo ou escolha outra forma.</Text>
+            ) : payment?.status === 'pendente' ? (
+              <Text style={styles.warning}>O código anterior venceu. Gere um novo para pagar.</Text>
+            ) : null}
+            {OPTIONS.map(o => {
+              const selected = o.id === option;
+              return (
+                <TouchableOpacity
+                  key={o.id}
+                  style={[styles.option, selected && styles.optionActive]}
+                  onPress={() => setOption(o.id)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                >
+                  <Ionicons name={o.icon} size={22} color={Colors.primary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.optionLabel}>{o.label}</Text>
+                    <Text style={styles.meta}>{o.description}</Text>
+                  </View>
+                  <Ionicons
+                    name={selected ? 'checkmark-circle' : 'radio-button-off'}
+                    size={22}
+                    color={selected ? Colors.primary : Colors.border}
+                  />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
       </ScrollView>
 
-      {/* Footer */}
-      <View style={styles.footer}>
-        <View>
-          <Text style={styles.footerLabel}>Total</Text>
-          <Text style={styles.footerPrice}>{total}</Text>
+      {!open && (
+        <View style={styles.footer}>
+          <TouchableOpacity
+            style={[styles.payBtn, starting && { opacity: 0.6 }]}
+            onPress={() => payWith(option)}
+            disabled={starting}
+            accessibilityRole="button"
+          >
+            {starting ? <ActivityIndicator color={Colors.white} /> : (
+              <Text style={styles.payText}>{option === 'pix' ? `Gerar Pix de ${total}` : `Pagar ${total} com cartão`}</Text>
+            )}
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity
-          style={[styles.payBtn, loading && styles.payBtnDisabled]}
-          onPress={handlePagar}
-          disabled={loading}
-          activeOpacity={0.85}
-        >
-          {loading ? (
-            <ActivityIndicator color={Colors.white} />
-          ) : (
-            <>
-              <Ionicons name="lock-closed" size={18} color={Colors.white} />
-              <Text style={styles.payText}>Pagar agora</Text>
-            </>
-          )}
+      )}
+    </SafeAreaView>
+  );
+}
+
+function PixPanel({ payment, onSwitch }: { payment: Payment; onSwitch: () => void }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    if (!payment.pixCode) return;
+    await Clipboard.setStringAsync(payment.pixCode);
+    setCopied(true);
+  }
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Pague com Pix</Text>
+      <Text style={styles.meta}>Abra o app do seu banco e escaneie o QR ou use o Pix copia e cola.</Text>
+      {payment.pixQrBase64 ? (
+        <Image
+          source={{ uri: `data:image/png;base64,${payment.pixQrBase64}` }}
+          style={styles.qr}
+          accessibilityLabel="QR Code do Pix"
+        />
+      ) : null}
+      {payment.pixCode ? (
+        <TouchableOpacity style={styles.copyBtn} onPress={copy} accessibilityRole="button">
+          <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={18} color={Colors.primary} />
+          <Text style={styles.copyText}>{copied ? 'Código copiado!' : 'Copiar código Pix'}</Text>
         </TouchableOpacity>
+      ) : null}
+      <View style={styles.waiting}>
+        <ActivityIndicator color={Colors.primary} />
+        <Text style={styles.meta}>
+          Aguardando a confirmação do pagamento{payment.expiresAt ? ` · vale até ${formatExpiryTime(payment.expiresAt)}` : ''}
+        </Text>
       </View>
+      <TouchableOpacity onPress={onSwitch} style={styles.linkBtn}>
+        <Text style={styles.link}>Prefiro pagar com cartão</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function CheckoutPanel({ url }: { url: string }) {
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Pagamento com cartão</Text>
+      <Text style={styles.meta}>
+        Conclua o pagamento na página do Mercado Pago. Quando voltar, a confirmação aparece aqui.
+      </Text>
+      <View style={styles.waiting}>
+        <ActivityIndicator color={Colors.primary} />
+        <Text style={styles.meta}>Aguardando a confirmação do Mercado Pago</Text>
+      </View>
+      <TouchableOpacity style={styles.copyBtn} onPress={() => WebBrowser.openBrowserAsync(url)} accessibilityRole="button">
+        <Ionicons name="open-outline" size={18} color={Colors.primary} />
+        <Text style={styles.copyText}>Abrir o Mercado Pago</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function Message({ icon, color, title, text }: {
+  icon: 'checkmark-circle' | 'time-outline'; color: string; title: string; text: string;
+}) {
+  return (
+    <SafeAreaView style={[styles.safe, styles.center]}>
+      <Ionicons name={icon} size={72} color={color} />
+      <Text style={styles.messageTitle}>{title}</Text>
+      <Text style={[styles.meta, { textAlign: 'center' }]}>{text}</Text>
+      <TouchableOpacity style={styles.payBtn} onPress={() => router.replace('/(tabs)/agendamentos')}>
+        <Text style={styles.payText}>Ver agendamentos</Text>
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
+  center: { justifyContent: 'center', alignItems: 'center', gap: 14, padding: 32 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -242,114 +248,59 @@ const styles = StyleSheet.create({
   },
   closeBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
   headerTitle: { fontSize: 18, fontWeight: '800', color: Colors.textPrimary },
-  scroll: { flex: 1 },
-  card: {
-    backgroundColor: Colors.white,
-    marginHorizontal: 16,
-    marginTop: 12,
-    borderRadius: 16,
-    padding: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  cardTitle: { fontSize: 16, fontWeight: '800', color: Colors.textPrimary, marginBottom: 14 },
-  summaryItem: {
+  content: { padding: 16, gap: 12, paddingBottom: 120 },
+  card: { backgroundColor: Colors.white, borderRadius: 16, padding: 18, gap: 10 },
+  cardTitle: { fontSize: 16, fontWeight: '800', color: Colors.textPrimary },
+  meta: { fontSize: 13, color: Colors.textSecondary, lineHeight: 19, flexShrink: 1 },
+  warning: { fontSize: 13, color: Colors.warning, fontWeight: '600' },
+  error: { fontSize: 13, color: Colors.danger, textAlign: 'center' },
+  totalRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    paddingTop: 12,
+    marginTop: 4,
   },
-  summaryLabel: { fontSize: 12, color: Colors.textSecondary },
-  summaryValue: { fontSize: 14, fontWeight: '600', color: Colors.textPrimary, marginTop: 2 },
-  methodItem: {
+  totalLabel: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary },
+  totalValue: { fontSize: 22, fontWeight: '800', color: Colors.primary },
+  option: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
     padding: 14,
     borderRadius: 12,
     borderWidth: 1.5,
     borderColor: Colors.border,
-    marginBottom: 10,
   },
-  methodItemActive: { borderColor: Colors.primary, backgroundColor: '#FFF5F2' },
-  methodIcon: {
-    width: 44, height: 44,
-    backgroundColor: '#FFF0EB',
-    borderRadius: 12,
+  optionActive: { borderColor: Colors.primary, backgroundColor: '#FFF5F2' },
+  optionLabel: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary },
+  qr: { width: 220, height: 220, alignSelf: 'center' },
+  copyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-  },
-  methodIconActive: { backgroundColor: Colors.primary },
-  methodLabel: { fontSize: 15, fontWeight: '600', color: Colors.textPrimary },
-  methodSub: { fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
-  addCardBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
+    borderRadius: 12,
+    paddingVertical: 12,
   },
-  addCardText: { fontSize: 14, color: Colors.primary, fontWeight: '600' },
-  totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-  },
-  totalLabel: { fontSize: 14, color: Colors.textSecondary },
-  totalValue: { fontSize: 14, fontWeight: '600', color: Colors.textPrimary },
-  totalFinal: {
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    marginTop: 8,
-    paddingTop: 14,
-  },
-  totalFinalLabel: { fontSize: 18, fontWeight: '800', color: Colors.textPrimary },
-  totalFinalValue: { fontSize: 22, fontWeight: '800', color: Colors.primary },
-  pixInfo: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: '#EBF5FB',
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 14,
-  },
-  pixInfoText: { fontSize: 12, color: Colors.info, lineHeight: 18, flex: 1 },
+  copyText: { fontSize: 15, fontWeight: '700', color: Colors.primary },
+  waiting: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  linkBtn: { alignSelf: 'center', paddingVertical: 6 },
+  link: { fontSize: 14, fontWeight: '600', color: Colors.primary },
+  messageTitle: { fontSize: 22, fontWeight: '800', color: Colors.textPrimary, textAlign: 'center' },
   footer: {
     position: 'absolute',
     bottom: 0, left: 0, right: 0,
     backgroundColor: Colors.white,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     padding: 20,
     paddingBottom: 32,
     borderTopWidth: 1,
     borderTopColor: Colors.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 10,
   },
-  footerLabel: { fontSize: 12, color: Colors.textSecondary },
-  footerPrice: { fontSize: 22, fontWeight: '800', color: Colors.textPrimary },
-  payBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.success,
-    paddingHorizontal: 28,
-    paddingVertical: 14,
-    borderRadius: 14,
-    gap: 8,
-    minWidth: 150,
-    justifyContent: 'center',
-  },
-  payBtnDisabled: { opacity: 0.7 },
-  payText: { color: Colors.white, fontSize: 16, fontWeight: '800' },
+  payBtn: { backgroundColor: Colors.primary, borderRadius: 14, paddingVertical: 16, paddingHorizontal: 24, alignItems: 'center' },
+  payText: { color: Colors.white, fontSize: 16, fontWeight: '700' },
 });

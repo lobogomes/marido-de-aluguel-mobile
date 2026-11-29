@@ -11,6 +11,8 @@ import { LoadingState } from '../../src/components/LoadingState';
 import { ProviderOffer } from '../../src/types';
 import { confirmAction } from '../../src/utils/confirm';
 import { formatCurrency } from '../../src/utils/format';
+import { SellerAccountCard } from '../../src/components/SellerAccountCard';
+import { useSellerAccount } from '../../src/services/useSellerAccount';
 
 function priceLabel(offer: ProviderOffer): string {
   if (offer.priceMin == null) return 'Sob consulta';
@@ -89,6 +91,8 @@ export default function ServicosScreen() {
           </View>
         </View>
 
+        <ReceivingSection />
+
         <View style={styles.card}>
           <View style={styles.cardHeader}>
             <Text style={styles.cardTitle}>Serviços ({profile.offers.length})</Text>
@@ -129,6 +133,23 @@ export default function ServicosScreen() {
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+/** Conta Mercado Pago do prestador; só monta com o perfil criado (a API responde 404 sem ele). */
+function ReceivingSection() {
+  const seller = useSellerAccount();
+
+  async function handleDisconnect() {
+    const confirmed = await confirmAction({
+      title: 'Desconectar Mercado Pago',
+      message: 'Sem a conta conectada, os clientes não conseguem pagar os serviços que você concluir.',
+      confirmLabel: 'Desconectar',
+      destructive: true,
+    });
+    if (confirmed) await seller.disconnect();
+  }
+
+  return <SellerAccountCard {...seller} onDisconnect={handleDisconnect} />;
 }
 
 const styles = StyleSheet.create({

@@ -12,6 +12,8 @@ type BookingServiceValue = {
   getBooking: (id: string) => Promise<Booking>;
   /** Cancelar, aceitar, iniciar ou concluir (com `finalPrice`). */
   changeStatus: (id: string, status: BookingStatus, finalPrice?: number) => Promise<Booking>;
+  /** Força as listas a recarregar (ex.: pagamento aprovado). */
+  refreshBookings: () => void;
   /** Muda a cada criação ou mudança de status; as listas recarregam quando ela muda. */
   revision: number;
 };
@@ -38,10 +40,13 @@ export function BookingServiceProvider({ children }: { children: ReactNode }) {
     [],
   );
   const getBooking = useCallback((id: string) => bookingApi.get(id), []);
+  const refreshBookings = useCallback(() => setRevision(r => r + 1), []);
 
   const value = useMemo(
-    () => ({ pendingBooking, setPendingBooking, createBooking, listBookings, getBooking, changeStatus, revision }),
-    [pendingBooking, createBooking, listBookings, getBooking, changeStatus, revision],
+    () => ({
+      pendingBooking, setPendingBooking, createBooking, listBookings, getBooking, changeStatus, refreshBookings, revision,
+    }),
+    [pendingBooking, createBooking, listBookings, getBooking, changeStatus, refreshBookings, revision],
   );
 
   return <BookingContext.Provider value={value}>{children}</BookingContext.Provider>;

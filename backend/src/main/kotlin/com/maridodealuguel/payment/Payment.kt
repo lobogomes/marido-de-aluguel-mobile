@@ -30,7 +30,7 @@ class Payment(
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(nullable = false, columnDefinition = "payment_method")
-    val method: PaymentMethod,
+    var method: PaymentMethod,
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
@@ -38,13 +38,36 @@ class Payment(
     var status: PaymentStatus = PaymentStatus.PENDING,
 
     @Column(nullable = false, precision = 10, scale = 2)
-    val amount: BigDecimal,
+    var amount: BigDecimal,
 
     @Column(name = "mp_payment_id")
     var mpPaymentId: String? = null,
 
+    /** Pix copia e cola. */
     @Column(name = "mp_qr_code", columnDefinition = "TEXT")
     var mpQrCode: String? = null,
+
+    /** Imagem do QR Pix em Base64 (PNG). */
+    @Column(name = "mp_qr_code_base64", columnDefinition = "TEXT")
+    var mpQrCodeBase64: String? = null,
+
+    /** Preferência do Checkout Pro (cartão). */
+    @Column(name = "mp_preference_id")
+    var mpPreferenceId: String? = null,
+
+    @Column(name = "checkout_url", length = 1000)
+    var checkoutUrl: String? = null,
+
+    /** Comissão da plataforma retida no split. */
+    @Column(name = "platform_fee", precision = 10, scale = 2)
+    var platformFee: BigDecimal? = null,
+
+    /** Fim da validade do QR Pix ou do link do Checkout Pro. */
+    @Column(name = "expires_at")
+    var expiresAt: LocalDateTime? = null,
+
+    @Column(name = "updated_at", nullable = false)
+    var updatedAt: LocalDateTime = LocalDateTime.now(),
 
     @Column(name = "created_at", nullable = false, updatable = false)
     val createdAt: LocalDateTime = LocalDateTime.now()

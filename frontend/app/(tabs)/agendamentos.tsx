@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, SafeAreaView, TouchableOpacity,
+  View, Text, StyleSheet, FlatList, SafeAreaView, TouchableOpacity, RefreshControl, Alert,
 } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
 import { useBookingService } from '../../src/services/BookingService';
+import { useMyBookings } from '../../src/services/useMyBookings';
+import { errorMessage } from '../../src/services/errorMessage';
 import { BookingCard } from '../../src/components/BookingCard';
-import { BookingStatus } from '../../src/types';
+import { LoadingState } from '../../src/components/LoadingState';
+import { ErrorState } from '../../src/components/ErrorState';
+import { Booking, BookingStatus } from '../../src/types';
+import { canPay } from '../../src/utils/bookingRules';
+import { confirmAction } from '../../src/utils/confirm';
 
 const TABS: { label: string; statuses: BookingStatus[] }[] = [
   { label: 'Ativos', statuses: ['pendente', 'confirmado', 'em_andamento'] },
@@ -16,12 +22,29 @@ const TABS: { label: string; statuses: BookingStatus[] }[] = [
 ];
 
 export default function AgendamentosScreen() {
-  const { bookings } = useBookingService();
   const [activeTab, setActiveTab] = useState(0);
+  const { cancelBooking } = useBookingService();
+  const list = useMyBookings(TABS[activeTab].statuses);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
-  const filtered = bookings.filter(b =>
-    TABS[activeTab].statuses.includes(b.status)
-  );
+  async function handleCancel(booking: Booking) {
+    const confirmed = await confirmAction({
+      title: 'Cancelar agendamento',
+      message: `Cancelar "${booking.service}" com ${booking.provider.name}?`,
+      confirmLabel: 'Cancelar agendamento',
+      destructive: true,
+    });
+    if (!confirmed) return;
+
+    setCancellingId(booking.id);
+    try {
+      await cancelBooking(booking.id); // a lista recarrega sozinha
+    } catch (e) {
+      Alert.alert('Não foi possível cancelar', errorMessage(e));
+    } finally {
+      setCancellingId(null);
+    }
+  }
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -42,51 +65,59 @@ export default function AgendamentosScreen() {
             <Text style={[styles.tabText, activeTab === i && styles.tabTextActive]}>
               {tab.label}
             </Text>
-            {bookings.filter(b => tab.statuses.includes(b.status)).length > 0 && (
-              <View style={[styles.tabBadge, activeTab === i && styles.tabBadgeActive]}>
-                <Text style={[styles.tabBadgeText, activeTab === i && { color: Colors.white }]}>
-                  {bookings.filter(b => tab.statuses.includes(b.status)).length}
-                </Text>
+            {activeTab === i && !list.loading && list.totalItems > 0 && (
+              <View style={[styles.tabBadge, styles.tabBadgeActive]}>
+                <Text style={[styles.tabBadgeText, { color: Colors.white }]}>{list.totalItems}</Text>
               </View>
             )}
           </TouchableOpacity>
         ))}
       </View>
 
-      <FlatList
-        data={filtered}
-        keyExtractor={i => i.id}
-        contentContainerStyle={styles.list}
-        renderItem={({ item }) => (
-          <BookingCard
-            booking={item}
-            onPress={() => {
-              if (!item.paid && item.status !== 'cancelado') {
-                router.push(`/pagamento/${item.id}`);
-              }
-            }}
-          />
-        )}
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons name="calendar-outline" size={72} color={Colors.border} />
-            <Text style={styles.emptyTitle}>Nenhum agendamento</Text>
-            <Text style={styles.emptyDesc}>
-              {activeTab === 0
-                ? 'Você não tem agendamentos ativos. Que tal buscar um profissional?'
-                : 'Nenhum registro aqui ainda.'}
-            </Text>
-            {activeTab === 0 && (
-              <TouchableOpacity
-                style={styles.emptyBtn}
-                onPress={() => router.push('/(tabs)/buscar')}
-              >
-                <Text style={styles.emptyBtnText}>Buscar profissional</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        }
-      />
+      {list.loading ? (
+        <LoadingState fullScreen />
+      ) : list.error && list.items.length === 0 ? (
+        <ErrorState message={list.error} onRetry={list.reload} fullScreen />
+      ) : (
+        <FlatList
+          data={list.items}
+          keyExtractor={i => i.id}
+          contentContainerStyle={styles.list}
+          refreshControl={
+            <RefreshControl refreshing={list.refreshing} onRefresh={list.refresh} colors={[Colors.primary]} />
+          }
+          onEndReached={list.loadMore}
+          onEndReachedThreshold={0.4}
+          renderItem={({ item }) => (
+            <BookingCard
+              booking={item}
+              onPress={canPay(item) ? () => router.push(`/pagamento/${item.id}`) : undefined}
+              onCancel={() => handleCancel(item)}
+              cancelling={cancellingId === item.id}
+            />
+          )}
+          ListFooterComponent={list.loadingMore ? <LoadingState /> : undefined}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Ionicons name="calendar-outline" size={72} color={Colors.border} />
+              <Text style={styles.emptyTitle}>Nenhum agendamento</Text>
+              <Text style={styles.emptyDesc}>
+                {activeTab === 0
+                  ? 'Você não tem agendamentos ativos. Que tal buscar um profissional?'
+                  : 'Nenhum registro aqui ainda.'}
+              </Text>
+              {activeTab === 0 && (
+                <TouchableOpacity
+                  style={styles.emptyBtn}
+                  onPress={() => router.push('/(tabs)/buscar')}
+                >
+                  <Text style={styles.emptyBtnText}>Buscar profissional</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          }
+        />
+      )}
     </SafeAreaView>
   );
 }

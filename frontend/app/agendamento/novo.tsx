@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  SafeAreaView, TextInput, Alert,
+  SafeAreaView, TextInput, Alert, ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,8 @@ import { useBookingService } from '../../src/services/BookingService';
 import { URGENCY_OPTIONS } from '../../src/constants/categories';
 import { UrgencyLevel } from '../../src/types';
 import { useProviderService } from '../../src/services/ProviderService';
+import { errorMessage } from '../../src/services/errorMessage';
+import { toLocalIsoDate } from '../../src/utils/format';
 
 const TIME_SLOTS = ['08:00', '09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
 
@@ -21,7 +23,7 @@ function getNextDays(n: number) {
     const d = new Date();
     d.setDate(d.getDate() + i);
     days.push({
-      dateStr: d.toISOString().split('T')[0],
+      dateStr: toLocalIsoDate(d),
       day: d.getDate(),
       weekday: labels[d.getDay()],
       month: months[d.getMonth()],
@@ -39,8 +41,9 @@ export default function NovoAgendamentoScreen() {
   const [urgency, setUrgency] = useState<UrgencyLevel>('normal');
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [selectedTime, setSelectedTime] = useState<string>('');
-  const [address, setAddress] = useState('Rua das Flores, 123 - Pinheiros, SP');
+  const [address, setAddress] = useState('');
   const [description, setDescription] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const days = getNextDays(10);
   const urgencyOption = URGENCY_OPTIONS.find(o => o.id === urgency)!;
@@ -56,19 +59,29 @@ export default function NovoAgendamentoScreen() {
       return;
     }
 
-    const booking = await createBooking({
-      providerId: pendingBooking!.providerId!,
-      service: pendingBooking!.service!,
-      urgency,
-      scheduledDate: selectedDate,
-      scheduledTime: selectedTime,
-      address,
-      description,
-      estimatedPrice: totalPrice,
-    }, provider!);
+    setSubmitting(true);
+    try {
+      await createBooking({
+        providerId: pendingBooking!.providerId!,
+        service: pendingBooking!.service!,
+        urgency,
+        scheduledDate: selectedDate,
+        scheduledTime: selectedTime,
+        address,
+        description,
+        estimatedPrice: totalPrice,
+      });
+    } catch (e) {
+      Alert.alert('Não foi possível agendar', errorMessage(e));
+      return;
+    } finally {
+      setSubmitting(false);
+    }
 
+    // O pagamento acontece depois do serviço concluído; agora o pedido aguarda o prestador.
     setPendingBooking(null);
-    router.replace(`/pagamento/${booking.id}`);
+    router.replace('/(tabs)/agendamentos');
+    Alert.alert('Agendamento enviado!', `${provider!.name} vai confirmar o pedido. Você acompanha em "Ativos".`);
   }
 
   if (!provider) {
@@ -227,9 +240,20 @@ export default function NovoAgendamentoScreen() {
           <Text style={styles.footerLabel}>Total estimado</Text>
           <Text style={styles.footerPrice}>R$ {totalPrice}</Text>
         </View>
-        <TouchableOpacity style={styles.confirmBtn} onPress={handleConfirmar} activeOpacity={0.85}>
-          <Text style={styles.confirmText}>Confirmar agendamento</Text>
-          <Ionicons name="arrow-forward" size={20} color={Colors.white} />
+        <TouchableOpacity
+          style={[styles.confirmBtn, submitting && { opacity: 0.6 }]}
+          onPress={handleConfirmar}
+          disabled={submitting}
+          activeOpacity={0.85}
+        >
+          {submitting ? (
+            <ActivityIndicator color={Colors.white} />
+          ) : (
+            <>
+              <Text style={styles.confirmText}>Confirmar agendamento</Text>
+              <Ionicons name="arrow-forward" size={20} color={Colors.white} />
+            </>
+          )}
         </TouchableOpacity>
       </View>
     </SafeAreaView>

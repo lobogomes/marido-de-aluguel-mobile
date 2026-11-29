@@ -3,10 +3,13 @@ package com.maridodealuguel.booking
 import com.maridodealuguel.category.ServiceCategoryRepository
 import com.maridodealuguel.common.ApiException
 import com.maridodealuguel.common.PageResponse
+import com.maridodealuguel.payment.PaymentRepository
+import com.maridodealuguel.payment.PaymentStatus
 import com.maridodealuguel.provider.ProviderRepository
 import com.maridodealuguel.user.UserRepository
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
+import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
@@ -44,6 +47,7 @@ data class BookingResponse(
     val clientName: String,
     val providerId: String,
     val providerName: String,
+    val providerAvatarUrl: String?,
     val categoryId: Int?,
     val categoryName: String?,
     val service: String,
@@ -57,6 +61,8 @@ data class BookingResponse(
     val description: String?,
     val estimatedPrice: Double?,
     val finalPrice: Double?,
+    /** `true` quando há pagamento aprovado para o agendamento. */
+    val paid: Boolean,
     val createdAt: String
 )
 
@@ -65,7 +71,8 @@ class BookingService(
     private val bookingRepository: BookingRepository,
     private val userRepository: UserRepository,
     private val providerRepository: ProviderRepository,
-    private val categoryRepository: ServiceCategoryRepository
+    private val categoryRepository: ServiceCategoryRepository,
+    private val paymentRepository: PaymentRepository
 ) {
 
     @Transactional
@@ -100,7 +107,7 @@ class BookingService(
         )
 
         val saved = bookingRepository.save(booking)
-        return saved.toResponse()
+        return saved.toResponse(paid = false)
     }
 
     fun getBookingById(bookingId: UUID, userId: UUID): BookingResponse {
@@ -111,40 +118,44 @@ class BookingService(
             throw ApiException(HttpStatus.FORBIDDEN, "Access denied")
         }
 
-        return booking.toResponse()
+        return booking.toResponse(paid = isPaid(booking.id))
     }
 
-    fun getBookingsByClient(clientId: UUID, status: BookingStatus?, page: Int, size: Int): PageResponse<BookingResponse> {
-        val pageable = PageRequest.of(page, size, Sort.by("createdAt").descending())
-        val bookings = if (status != null) {
-            bookingRepository.findByClientIdAndStatus(clientId, status, pageable)
-        } else {
+    /** [statuses] vazio ou nulo lista todos os status. */
+    fun getBookingsByClient(clientId: UUID, statuses: List<BookingStatus>?, page: Int, size: Int): PageResponse<BookingResponse> {
+        val pageable = newestFirst(page, size)
+        val bookings = if (statuses.isNullOrEmpty()) {
             bookingRepository.findByClientId(clientId, pageable)
+        } else {
+            bookingRepository.findByClientIdAndStatusIn(clientId, statuses, pageable)
         }
-
-        return PageResponse(
-            content = bookings.content.map { it.toResponse() },
-            page = bookings.number,
-            size = bookings.size,
-            totalElements = bookings.totalElements,
-            totalPages = bookings.totalPages,
-            last = bookings.isLast
-        )
+        return toPageResponse(bookings)
     }
 
     /** [providerUserId] é o id do usuário logado (claim `sub`), não o id da tabela `providers`. */
-    fun getBookingsByProvider(providerUserId: UUID, status: BookingStatus?, page: Int, size: Int): PageResponse<BookingResponse> {
+    fun getBookingsByProvider(providerUserId: UUID, statuses: List<BookingStatus>?, page: Int, size: Int): PageResponse<BookingResponse> {
         val providerId = providerRepository.findByUserId(providerUserId)?.id
             ?: throw ApiException(HttpStatus.NOT_FOUND, "Provider profile not found")
-        val pageable = PageRequest.of(page, size, Sort.by("createdAt").descending())
-        val bookings = if (status != null) {
-            bookingRepository.findByProviderIdAndStatus(providerId, status, pageable)
-        } else {
+        val pageable = newestFirst(page, size)
+        val bookings = if (statuses.isNullOrEmpty()) {
             bookingRepository.findByProviderId(providerId, pageable)
+        } else {
+            bookingRepository.findByProviderIdAndStatusIn(providerId, statuses, pageable)
         }
+        return toPageResponse(bookings)
+    }
+
+    private fun newestFirst(page: Int, size: Int) = PageRequest.of(page, size, Sort.by("createdAt").descending())
+
+    /** Uma consulta para saber quais agendamentos da página já têm pagamento aprovado. */
+    private fun toPageResponse(bookings: Page<Booking>): PageResponse<BookingResponse> {
+        val paidIds = if (bookings.isEmpty) emptySet() else
+            paymentRepository.findByBookingIdInAndStatus(bookings.content.map { it.id }, PaymentStatus.APPROVED)
+                .map { it.booking.id }
+                .toSet()
 
         return PageResponse(
-            content = bookings.content.map { it.toResponse() },
+            content = bookings.content.map { it.toResponse(paid = it.id in paidIds) },
             page = bookings.number,
             size = bookings.size,
             totalElements = bookings.totalElements,
@@ -152,6 +163,9 @@ class BookingService(
             last = bookings.isLast
         )
     }
+
+    private fun isPaid(bookingId: UUID) =
+        paymentRepository.findByBookingId(bookingId)?.status == PaymentStatus.APPROVED
 
     @Transactional
     fun updateBookingStatus(bookingId: UUID, userId: UUID, request: UpdateBookingStatusRequest): BookingResponse {
@@ -183,15 +197,16 @@ class BookingService(
 
         booking.status = request.status
         val saved = bookingRepository.save(booking)
-        return saved.toResponse()
+        return saved.toResponse(paid = isPaid(saved.id))
     }
 
-    private fun Booking.toResponse() = BookingResponse(
+    private fun Booking.toResponse(paid: Boolean) = BookingResponse(
         id = id.toString(),
         clientId = client.id.toString(),
         clientName = client.name,
         providerId = provider.id.toString(),
         providerName = provider.user.name,
+        providerAvatarUrl = provider.user.avatarUrl,
         categoryId = category?.id,
         categoryName = category?.name,
         service = service,
@@ -205,6 +220,7 @@ class BookingService(
         description = description,
         estimatedPrice = estimatedPrice?.toDouble(),
         finalPrice = finalPrice?.toDouble(),
+        paid = paid,
         createdAt = createdAt.toString()
     )
 }

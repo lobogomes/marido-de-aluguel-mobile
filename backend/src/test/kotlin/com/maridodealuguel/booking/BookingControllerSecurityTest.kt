@@ -60,6 +60,20 @@ class BookingControllerSecurityTest {
     }
 
     @Test
+    fun `status aceita varios valores separados por virgula`() {
+        every { bookingService.getBookingsByClient(any(), any(), any(), any()) } returns
+            PageResponse(emptyList(), 0, 20, 0, 0, true)
+
+        mockMvc.perform(
+            get("/api/bookings/client").param("status", "PENDING,CONFIRMED").with(token("CLIENT", "booking:read"))
+        ).andExpect(status().isOk)
+
+        io.mockk.verify {
+            bookingService.getBookingsByClient(any(), listOf(BookingStatus.PENDING, BookingStatus.CONFIRMED), 0, 20)
+        }
+    }
+
+    @Test
     fun `prestador nao acessa a lista de agendamentos de cliente (403)`() {
         mockMvc.perform(get("/api/bookings/client").with(token("PROVIDER", "booking:read")))
             .andExpect(status().isForbidden)

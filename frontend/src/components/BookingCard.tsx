@@ -2,10 +2,12 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
-import { Booking } from '../types';
+import { Booking, BookingStatus, UrgencyLevel } from '../types';
+import { bookingPrice, canCancel, canPay } from '../utils/bookingRules';
+import { formatCurrency, formatSchedule } from '../utils/format';
 import { Avatar } from './Avatar';
 
-const STATUS_LABELS: Record<string, string> = {
+const STATUS_LABELS: Record<BookingStatus, string> = {
   pendente: 'Aguardando confirmação',
   confirmado: 'Confirmado',
   em_andamento: 'Em andamento',
@@ -13,7 +15,7 @@ const STATUS_LABELS: Record<string, string> = {
   cancelado: 'Cancelado',
 };
 
-const URGENCY_LABELS: Record<string, string> = {
+const URGENCY_LABELS: Record<UrgencyLevel, string> = {
   normal: 'Normal',
   urgente: 'Urgente',
   emergencia: 'Emergência',
@@ -21,15 +23,20 @@ const URGENCY_LABELS: Record<string, string> = {
 
 type Props = {
   booking: Booking;
-  onPress: () => void;
+  onPress?: () => void;
+  /** Sem esta prop o botão "Cancelar" não aparece. */
+  onCancel?: () => void;
+  /** Desabilita o "Cancelar" enquanto o pedido está em andamento. */
+  cancelling?: boolean;
 };
 
-export function BookingCard({ booking, onPress }: Props) {
+export function BookingCard({ booking, onPress, onCancel, cancelling = false }: Props) {
   const statusColor = Colors.status[booking.status];
   const urgencyColor = Colors.urgency[booking.urgency];
+  const showCancel = onCancel && canCancel(booking);
 
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.85}>
+    <TouchableOpacity style={styles.card} onPress={onPress} disabled={!onPress} activeOpacity={0.85}>
       <View style={styles.header}>
         <Avatar name={booking.provider.name} uri={booking.provider.avatar} size={48} style={styles.avatar} />
         <View style={styles.headerInfo}>
@@ -49,13 +56,15 @@ export function BookingCard({ booking, onPress }: Props) {
         <View style={styles.detailRow}>
           <Ionicons name="calendar-outline" size={15} color={Colors.textSecondary} />
           <Text style={styles.detailText}>
-            {booking.scheduledDate} às {booking.scheduledTime}
+            {formatSchedule(booking.scheduledDate, booking.scheduledTime)}
           </Text>
         </View>
-        <View style={styles.detailRow}>
-          <Ionicons name="location-outline" size={15} color={Colors.textSecondary} />
-          <Text style={styles.detailText} numberOfLines={1}>{booking.address}</Text>
-        </View>
+        {booking.address ? (
+          <View style={styles.detailRow}>
+            <Ionicons name="location-outline" size={15} color={Colors.textSecondary} />
+            <Text style={styles.detailText} numberOfLines={1}>{booking.address}</Text>
+          </View>
+        ) : null}
         <View style={styles.detailRow}>
           <Ionicons name="warning-outline" size={15} color={urgencyColor} />
           <Text style={[styles.detailText, { color: urgencyColor, fontWeight: '600' }]}>
@@ -66,10 +75,10 @@ export function BookingCard({ booking, onPress }: Props) {
 
       <View style={styles.footer}>
         <View>
-          <Text style={styles.priceLabel}>Total estimado</Text>
-          <Text style={styles.price}>R$ {(booking.finalPrice ?? booking.estimatedPrice).toFixed(2)}</Text>
+          <Text style={styles.priceLabel}>{booking.finalPrice != null ? 'Total' : 'Total estimado'}</Text>
+          <Text style={styles.price}>{formatCurrency(bookingPrice(booking))}</Text>
         </View>
-        {!booking.paid && booking.status !== 'cancelado' && (
+        {canPay(booking) && (
           <View style={styles.unpaidBadge}>
             <Ionicons name="card-outline" size={14} color={Colors.danger} />
             <Text style={styles.unpaidText}>Pagamento pendente</Text>
@@ -80,6 +89,16 @@ export function BookingCard({ booking, onPress }: Props) {
             <Ionicons name="checkmark-circle-outline" size={14} color={Colors.success} />
             <Text style={styles.paidText}>Pago</Text>
           </View>
+        )}
+        {showCancel && (
+          <TouchableOpacity
+            style={[styles.cancelBtn, cancelling && styles.cancelBtnDisabled]}
+            onPress={onCancel}
+            disabled={cancelling}
+            accessibilityRole="button"
+          >
+            <Text style={styles.cancelText}>{cancelling ? 'Cancelando…' : 'Cancelar'}</Text>
+          </TouchableOpacity>
         )}
       </View>
     </TouchableOpacity>
@@ -190,5 +209,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.success,
     fontWeight: '600',
+  },
+  cancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: Colors.danger,
+  },
+  cancelBtnDisabled: { opacity: 0.5 },
+  cancelText: {
+    fontSize: 12,
+    color: Colors.danger,
+    fontWeight: '700',
   },
 });

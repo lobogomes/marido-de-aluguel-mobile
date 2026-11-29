@@ -39,11 +39,12 @@ class BookingController(
         return ResponseEntity.ok(booking)
     }
 
+    /** `status` aceita vários valores: `?status=PENDING,CONFIRMED` ou `?status=PENDING&status=CONFIRMED`. */
     @PreAuthorize("${Access.CLIENT} and ${Access.BOOKING_READ}")
     @GetMapping("/client")
     fun getClientBookings(
         authentication: Authentication,
-        @RequestParam(required = false) status: BookingStatus?,
+        @RequestParam(required = false) status: List<BookingStatus>?,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "20") size: Int
     ): ResponseEntity<PageResponse<BookingResponse>> {
@@ -56,7 +57,7 @@ class BookingController(
     @GetMapping("/provider")
     fun getProviderBookings(
         authentication: Authentication,
-        @RequestParam(required = false) status: BookingStatus?,
+        @RequestParam(required = false) status: List<BookingStatus>?,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "20") size: Int
     ): ResponseEntity<PageResponse<BookingResponse>> {

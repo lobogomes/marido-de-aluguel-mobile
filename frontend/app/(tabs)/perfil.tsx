@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
 import { useAuthService } from '../../src/services/AuthService';
-import { useBookingService } from '../../src/services/BookingService';
+import { useBookingStats } from '../../src/services/useBookingStats';
 import { StarRating } from '../../src/components/StarRating';
 
 type MenuItemProps = {
@@ -35,9 +35,8 @@ function MenuItem({ icon, label, onPress, danger, value }: MenuItemProps) {
 
 export default function PerfilScreen() {
   const { user, logout } = useAuthService();
-  const { bookings } = useBookingService();
+  const stats = useBookingStats();
 
-  const completed = bookings.filter(b => b.status === 'concluido').length;
 
   function handleLogout() {
     Alert.alert('Sair', 'Deseja sair da sua conta?', [
@@ -76,12 +75,12 @@ export default function PerfilScreen() {
 
           <View style={styles.statsRow}>
             <View style={styles.stat}>
-              <Text style={styles.statValue}>{completed}</Text>
+              <Text style={styles.statValue}>{stats?.completed ?? '—'}</Text>
               <Text style={styles.statLabel}>Concluídos</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.stat}>
-              <Text style={styles.statValue}>{bookings.length}</Text>
+              <Text style={styles.statValue}>{stats?.total ?? '—'}</Text>
               <Text style={styles.statLabel}>Total</Text>
             </View>
             <View style={styles.statDivider} />

@@ -1,6 +1,8 @@
 package com.maridodealuguel.booking
 
 import com.maridodealuguel.common.ApiException
+import com.maridodealuguel.payment.PaymentRepository
+import com.maridodealuguel.payment.PaymentStatus
 import com.maridodealuguel.provider.ProviderRepository
 import com.maridodealuguel.testing.Fixtures
 import com.maridodealuguel.user.UserRepository
@@ -8,9 +10,12 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageImpl
 import org.springframework.http.HttpStatus
 import java.math.BigDecimal
 import java.util.Optional
@@ -21,12 +26,14 @@ class BookingServiceTest {
     private val bookingRepository = mockk<BookingRepository>()
     private val userRepository = mockk<UserRepository>()
     private val providerRepository = mockk<ProviderRepository>()
-    private val service = BookingService(bookingRepository, userRepository, providerRepository, mockk())
+    private val paymentRepository = mockk<PaymentRepository>()
+    private val service = BookingService(bookingRepository, userRepository, providerRepository, mockk(), paymentRepository)
 
     private fun givenBooking(status: BookingStatus): Booking {
         val booking = Fixtures.booking(status = status)
         every { bookingRepository.findById(booking.id) } returns Optional.of(booking)
         every { bookingRepository.save(any()) } answers { firstArg() }
+        every { paymentRepository.findByBookingId(booking.id) } returns null
         return booking
     }
 
@@ -109,6 +116,53 @@ class BookingServiceTest {
         service.getBookingsByProvider(provider.user.id, null, 0, 20)
 
         verify { bookingRepository.findByProviderId(provider.id, any()) }
+    }
+
+    @Test
+    fun `lista do cliente filtra por varios status`() {
+        val clientId = UUID.randomUUID()
+        val active = listOf(BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS)
+        every { bookingRepository.findByClientIdAndStatusIn(any(), any(), any()) } returns Page.empty()
+
+        service.getBookingsByClient(clientId, active, 0, 20)
+
+        verify { bookingRepository.findByClientIdAndStatusIn(clientId, active, any()) }
+        verify(exactly = 0) { bookingRepository.findByClientId(any(), any()) }
+    }
+
+    @Test
+    fun `lista do cliente sem status traz todos`() {
+        val clientId = UUID.randomUUID()
+        every { bookingRepository.findByClientId(any(), any()) } returns Page.empty()
+
+        service.getBookingsByClient(clientId, emptyList(), 0, 20)
+
+        verify { bookingRepository.findByClientId(clientId, any()) }
+    }
+
+    @Test
+    fun `lista marca como pago so o agendamento com pagamento aprovado`() {
+        val paidBooking = Fixtures.booking(status = BookingStatus.COMPLETED)
+        val unpaidBooking = Fixtures.booking(status = BookingStatus.COMPLETED)
+        every { bookingRepository.findByClientId(any(), any()) } returns PageImpl(listOf(paidBooking, unpaidBooking))
+        every {
+            paymentRepository.findByBookingIdInAndStatus(listOf(paidBooking.id, unpaidBooking.id), PaymentStatus.APPROVED)
+        } returns listOf(Fixtures.payment(booking = paidBooking).apply { status = PaymentStatus.APPROVED })
+
+        val result = service.getBookingsByClient(paidBooking.client.id, null, 0, 20)
+
+        assertTrue(result.content.single { it.id == paidBooking.id.toString() }.paid)
+        assertFalse(result.content.single { it.id == unpaidBooking.id.toString() }.paid)
+    }
+
+    @Test
+    fun `detalhe com pagamento pendente nao esta pago`() {
+        val booking = givenBooking(BookingStatus.COMPLETED)
+        every { paymentRepository.findByBookingId(booking.id) } returns Fixtures.payment(booking = booking)
+
+        val result = service.getBookingById(booking.id, booking.client.id)
+
+        assertFalse(result.paid)
     }
 
     @Test

@@ -97,11 +97,10 @@ docker-compose up -d                 # PostgreSQL + Redis
 
 ## Estado Atual
 
-### Frontend (UI pronta, dados MOCK)
-Os services abaixo usam dados mock e precisam ser integrados com a API real:
-- `frontend/src/services/AuthService.tsx` — login/register mockados
-- `frontend/src/services/BookingService.tsx` — bookings mockados
-- `frontend/src/constants/mock-providers.ts` — providers mockados
+### Frontend (integrado à API)
+- Auth (OAuth2 + PKCE), busca de prestadores/categorias e agendamentos do cliente usam a API real (`src/services/api/`)
+- Listas paginadas usam `usePaginatedList` (base de `useProviderSearch` e `useMyBookings`)
+- Ainda falta: pagamento real (tela `pagamento/[id]` só carrega o agendamento), lado do prestador, reviews, notificações, telas de perfil
 
 ### Backend (quase completo)
 - Auth, User, Category, Provider, Booking, Review: 100%
@@ -109,7 +108,7 @@ Os services abaixo usam dados mock e precisam ser integrados com a API real:
 - Notification: 20% (falta FCM + Spring Mail — ver TODOs em `NotificationService.kt`)
 
 ### Pendências prioritárias
-1. Integrar frontend services com API real (remover mocks)
+1. Lado do prestador (perfil, serviços, pedidos recebidos) — `docs/REQUISITOS.md` 3.4
 2. Integrar Mercado Pago e FCM no backend
 3. Implementar telas de perfil (editar, notificações, configurações, ajuda)
 4. Adicionar testes unitários e E2E

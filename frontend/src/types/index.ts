@@ -51,21 +51,34 @@ export type BookingStatus =
   | 'concluido'
   | 'cancelado';
 
+/** O que o agendamento traz do prestador (a API não devolve o perfil completo). */
+export type BookingProvider = Pick<Provider, 'id' | 'name' | 'avatar'>;
+
 export type Booking = {
   id: string;
-  provider: Provider;
+  provider: BookingProvider;
   clientId: string;
   service: string;
   urgency: UrgencyLevel;
   status: BookingStatus;
+  /** `"2026-12-01"`; vazio quando a data fica a combinar. */
   scheduledDate: string;
+  /** `"14:30"`; vazio quando o horário fica a combinar. */
   scheduledTime: string;
   address: string;
   description: string;
-  estimatedPrice: number;
+  estimatedPrice?: number;
   finalPrice?: number;
   createdAt: string;
+  /** Há pagamento aprovado. O cliente paga depois do serviço concluído. */
   paid: boolean;
+};
+
+export type BookingListParams = {
+  /** Vazio ou ausente lista todos. */
+  statuses?: BookingStatus[];
+  page?: number;
+  size?: number;
 };
 
 export type UserType = 'cliente' | 'prestador';
@@ -186,6 +199,43 @@ export type ApiReview = {
   rating: number;
   comment: string | null;
   createdAt: string;
+};
+
+/** Resposta de `GET /bookings/{id}`, `GET /bookings/client` e das alterações. */
+export type ApiBooking = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  providerId: string;
+  providerName: string;
+  providerAvatarUrl: string | null;
+  categoryId: number | null;
+  categoryName: string | null;
+  service: string;
+  urgency: ApiUrgencyLevel;
+  status: ApiBookingStatus;
+  scheduledDate: string | null;
+  scheduledTime: string | null;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  description: string | null;
+  estimatedPrice: number | null;
+  finalPrice: number | null;
+  paid: boolean;
+  createdAt: string;
+};
+
+/** Corpo de `POST /bookings`. */
+export type ApiCreateBookingRequest = {
+  providerId: string;
+  service: string;
+  urgency: ApiUrgencyLevel;
+  scheduledDate?: string;
+  scheduledTime?: string;
+  address?: string;
+  description?: string;
+  estimatedPrice?: number;
 };
 
 /** Resposta de `GET /users/me`. */

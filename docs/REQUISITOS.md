@@ -661,6 +661,89 @@ Regras:
 - Mercado: [GetNinjas vende créditos por compra no app (App Store)](https://apps.apple.com/BR/app/id969564418) · [Triider: comissão e preço fixo](https://www.jornaldocomercio.com/2017/11/ge/noticias/599181-tinder-dos-servicos-une-profissionais-e-consumidores.html)
 - Demais fontes (tributário, NFS-e, LGPD, ferramentas): [`PLATAFORMA-ADMIN.md`](PLATAFORMA-ADMIN.md#fontes)
 
+### 3.12 Conformidade legal
+
+Levantamento de 2026-11-29: exigências legais que **não existiam** em nenhuma tarefa nem no código. Não é parecer jurídico. Itens **JURÍDICO** precisam de advogado(a) antes do lançamento.
+
+Já atendido: exclusão de conta com anonimização (3.8), EXIF removido das fotos (3.9), tokens do MP cifrados e webhook assinado (3.5/4), login só pelo navegador com PKCE (3.1), mensagens em português (3.10).
+
+#### 3.12.1 Antes de publicar nas lojas (obrigatório)
+
+**Registros de acesso — Marco Civil (Lei 12.965/2014) art. 15; Decreto 8.771/2016 art. 13**
+- [ ] BACK — registrar cada acesso à API: IP de origem, **porta lógica de origem**, data e hora em UTC com fuso, usuário (se autenticado). Guardar **6 meses**, em sigilo, separado do `audit_log`
+- [ ] BACK/INFRA — atrás de proxy, ler o IP e a porta reais (`X-Forwarded-For`, `X-Forwarded-Port`; `server.forward-headers-strategy`), aceitando só do proxy confiável
+- [ ] INFRA — relógio sincronizado (NTP) em todos os servidores
+
+**Logs de auditoria — LGPD art. 6º X, 37 e 46; Decreto 8.771 art. 13**
+
+Cada registro: quem (id, papel), ação, alvo (tipo e id), quando, IP/aparelho, resultado, antes/depois dos campos alterados.
+
+| Categoria | Eventos |
+|---|---|
+| Autenticação | login ok/falha, refresh, logout, troca de senha, sessão revogada |
+| Conta e dados pessoais | cadastro, aceite de termos, edição de perfil/endereço/foto, exportação, exclusão de conta |
+| Negócio | criação e mudança de status do agendamento, mudança de preço de serviço |
+| Financeiro | pagamento criado/aprovado, estorno, chargeback, assinatura criada/trocada/cancelada |
+| Prestador | conectar/desconectar Mercado Pago, perfil criado/suspenso |
+| Painel admin | toda ação, inclusive visualizar dado pessoal completo (`PLATAFORMA-ADMIN.md` RF-ADM-090) |
+
+- [ ] BACK — `AuditService` alimentado pelos eventos de domínio que já existem (`BookingStatusChangedEvent`, `PaymentApprovedEvent`, `AccountDeletedEvent`…) e pelos eventos de autenticação do Spring Security
+- [ ] BACK — tabela `audit_log` **só de inclusão**: o usuário do banco da aplicação não tem `UPDATE`/`DELETE` nela (migração Flyway com `REVOKE`); opcional: hash encadeado para provar integridade
+- [ ] BACK — eventos financeiros e de exclusão gravados **na mesma transação**; os demais podem ser assíncronos
+- [ ] BACK — **nunca** registrar senha, token, código OAuth, dados de cartão, CPF completo; e-mail e telefone mascarados (vale também para o log da aplicação)
+- [ ] BACK — conferir que `org.hibernate.type.descriptor.sql.BasicBinder: TRACE` e `show-sql` (grava valores do SQL, com dados pessoais) ficam **só** no perfil `dev`
+- [ ] BACK — guarda: 6 meses (autenticação) e 5 anos (financeiro e admin); leitura só por `ADMIN_OWNER`
+
+**Termos, privacidade e identificação — CDC art. 46; Decreto 7.962/2013 arts. 2º e 4º; LGPD arts. 8º, 9º e 41**
+- [ ] JURÍDICO — redigir **Termos de Uso** e **Política de Privacidade**: dados coletados, finalidade, base legal de cada uso (inclusive geolocalização), compartilhamento (Mercado Pago, Google/Firebase, Expo), prazos de guarda, direitos do titular, contato do **encarregado (DPO)**
+- [ ] BACK — tabela `terms_acceptances` (usuário, documento, versão, data/hora, IP); `POST /auth/register` exige `acceptedTermsVersion` e `acceptedPrivacyVersion` → `400` sem aceite
+- [ ] BACK/FRONT — versão nova dos termos → no próximo acesso, tela de novo aceite antes de continuar
+- [ ] FRONT — cadastro com caixa de aceite (desmarcada por padrão) com links para os dois textos
+- [ ] FRONT — tela "Sobre" com razão social, CNPJ, endereço e contato (`EXPO_PUBLIC_COMPANY_*`)
+
+**Maioridade — Código Civil arts. 3º a 5º; ECA Digital (Lei 15.211/2025)**
+- [ ] BACK/FRONT — declarar **18 anos ou mais** no cadastro (data de nascimento ou declaração, a definir com o jurídico); prestador obrigatoriamente maior de idade
+- [ ] JURÍDICO — confirmar as obrigações do ECA Digital para um app só para adultos
+
+**Direitos do titular — LGPD arts. 18 e 19**
+- [ ] BACK — `GET /users/me/export`: todos os dados da pessoa em JSON (perfil, endereços, agendamentos, pagamentos, avaliações, aceites, preferências), respondido em até 15 dias (gerar na hora já atende)
+- [ ] FRONT — "Baixar meus dados" em `conta/seguranca`
+- [ ] FRONT — canal do encarregado (e-mail) na Central de ajuda e na Política de Privacidade
+
+**Transferência internacional — LGPD art. 33; Res. CD/ANPD 19/2024**
+- [ ] JURÍDICO — Expo Push e Firebase tratam dados fora do Brasil: confirmar as cláusulas contratuais dos fornecedores e citar na Política de Privacidade (o mesmo vale para a hospedagem, quando for escolhida)
+
+#### 3.12.2 Antes de ligar a cobrança real
+
+- [ ] JURÍDICO/INFRA — **plano de resposta a incidentes**: quem age, como avaliar, comunicar a ANPD e os titulares em **3 dias úteis** (LGPD art. 48; Res. CD/ANPD 15/2024); alertas de erro e de acesso anormal
+- [ ] BACK — **política de retenção** com jobs de limpeza (LGPD arts. 15 e 16; CTN arts. 173/174):
+
+| Dado | Prazo |
+|---|---|
+| Registros de acesso | 6 meses, depois apagar |
+| Auditoria de autenticação | 6 meses |
+| Pagamentos, estornos, notas, auditoria financeira e admin | 5 anos completos |
+| Tokens de push | apagar no logout, na exclusão e quando o Expo diz que não existe (já feito) |
+| Localização do cliente | não guardar além da consulta |
+| Agendamento `EXPIRED` sem pagamento | a definir |
+
+- [ ] BACK — e-mail de **confirmação da contratação** com resumo: serviço, data, preço, taxa, total e política de cancelamento (Decreto 7.962 art. 4º)
+- [ ] BACK — **limite de tentativas de login** e bloqueio temporário contra força bruta no Authorization Server (LGPD art. 46)
+- [ ] INFRA — varredura de dependências vulneráveis no CI (Dependabot / OWASP Dependency-Check) e **backups cifrados** do banco com teste de restauração
+
+#### 3.12.3 Logo depois do lançamento
+
+- [ ] FRONT — **acessibilidade** (Lei 13.146/2015 art. 63; ABNT NBR 17225 na web): `accessibilityLabel`/`accessibilityRole` em todos os controles (hoje só 26 no app inteiro), contraste mínimo, fonte ampliada sem quebrar layout, teste com TalkBack e VoiceOver
+- [ ] BACK/FRONT — **"Denunciar"** em avaliações, perfis e fotos, com fila no painel admin, prazo de análise e aviso ao denunciado (Marco Civil arts. 19 e 21, após a decisão do STF de 2025)
+- [ ] JURÍDICO/BACK — processo para **ordens judiciais**: preservar e entregar registros (Marco Civil arts. 10 e 22)
+- [ ] JURÍDICO — **registro das operações de tratamento** (LGPD art. 37), **relatório de impacto** para geolocalização + pagamento (art. 38) e indicação do encarregado (art. 41)
+- [ ] FRONT — tela "Licenças de terceiros" a partir do inventário de licenças das dependências (MIT/Apache exigem atribuição)
+- [ ] JURÍDICO/PRODUTO — **risco trabalhista** (CLT art. 3º): regras do prestador sem sinais de subordinação (não controlar horário; penalidades proporcionais e com direito de defesa). Afeta as decisões da 3.11.6
+
+**Ordem sugerida:** sprint 1 — registros de acesso, auditoria, aceite dos termos, identificação da empresa, maioridade (auditoria e aceite primeiro: não dá para registrar o passado); sprint 2 — exportação de dados, retenção, confirmação por e-mail, limite de tentativas; em paralelo com o jurídico — textos, transferência internacional, plano de incidentes e documentos da LGPD.
+
+**Fontes:** [Lei 12.965/2014 — Marco Civil](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2014/lei/l12965.htm) · [Decreto 8.771/2016](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2016/decreto/d8771.htm) · [Lei 13.709/2018 — LGPD](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm) · [Decreto 7.962/2013](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm) · [Lei 13.146/2015 — LBI](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13146.htm) · [ANPD — Resoluções (incidentes nº 15/2024; transferência internacional nº 19/2024; pequeno porte nº 2/2022)](https://www.gov.br/anpd/pt-br) · Lei 15.211/2025 (ECA Digital), CDC (Lei 8.078/1990), CTN (Lei 5.172/1966) e CLT em planalto.gov.br
+
 ---
 
 ## 4. Pendências de backend que bloqueiam (segurança)
@@ -699,5 +782,7 @@ Qualquer outra combinação → `409 Conflict`.
 10. Perfil e upload (3.8, 3.9)
 11. Modelo de cobrança: pagamento no agendamento, cancelamento/reembolso e assinatura (3.11)
 12. Painel administrativo ([`PLATAFORMA-ADMIN.md`](PLATAFORMA-ADMIN.md))
+
+A conformidade legal (3.12.1) é pré-requisito para publicar nas lojas e deve entrar antes dos itens 11 e 12.
 
 Cada item entra com seus testes unitários (regra do CLAUDE.md).

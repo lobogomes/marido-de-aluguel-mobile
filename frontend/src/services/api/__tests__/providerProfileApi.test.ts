@@ -11,7 +11,7 @@ const request = apiRequest as jest.MockedFunction<typeof apiRequest>;
 
 const apiProvider: ApiProvider = {
   id: 'p1', name: 'Carlos', avatarUrl: null, bio: 'Eletricista', responseTime: null, completedJobs: 0,
-  verified: false, available: true, rating: 0, reviewCount: 0, latitude: -23.5, longitude: -46.6,
+  verified: false, available: true, acceptingBookings: false, rating: 0, reviewCount: 0, latitude: -23.5, longitude: -46.6,
   services: [{ id: 7, categoryId: 1, categoryName: 'Elétrica', serviceName: 'Tomadas', priceMin: 80, priceMax: null }],
 };
 
@@ -29,6 +29,7 @@ describe('providerProfileApi.getMine', () => {
     ]);
     expect(profile?.location).toEqual({ lat: -23.5, lng: -46.6 });
     expect(profile?.responseTime).toBe('');
+    expect(profile?.acceptingBookings).toBe(false);
   });
 
   it('sem perfil (404) devolve null', async () => {

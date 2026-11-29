@@ -15,6 +15,7 @@ const apiProvider: ApiProvider = {
   completedJobs: 10,
   verified: true,
   available: true,
+  acceptingBookings: true,
   rating: 4.5,
   reviewCount: 3,
   latitude: -23.55,
@@ -68,6 +69,7 @@ describe('providerApi.search', () => {
       services: ['Tomadas', 'Chuveiro'],
       serviceCategories: ['1'],
       priceRange: { min: 80, max: 150 },
+      acceptingBookings: true,
     });
     expect(p.distance).toBeGreaterThan(0.9);
     expect(p.distance).toBeLessThan(1.1);

@@ -14,6 +14,10 @@ App mobile + web para agendamento de serviços domésticos. Produto comercial.
 
 ## Regras Obrigatórias
 
+### Mensagens ao usuário
+- Toda mensagem que pode chegar ao usuário é em **português**: `ApiException`, validações (`message = "..."`), páginas HTML do backend e textos do app
+- Detalhes técnicos (stack trace, SQL, texto de exceção) só no log, nunca na resposta — o `GlobalExceptionHandler` já garante isso no 500
+
 ### Nomenclatura
 - No frontend, usar **Service** (nunca "Store"). Ex: `AuthService`, `BookingService`
 - Hooks de acesso: `useAuthService()`, `useBookingService()` (nunca `useAuth`, `useBooking`)
@@ -102,15 +106,16 @@ docker-compose up -d                 # PostgreSQL + Redis
 - Tabs por tipo de usuário: cliente (Início, Buscar, Agendamentos, Perfil), prestador (Pedidos, Serviços, Perfil) — `href: null` esconde as do outro tipo
 - Listas paginadas usam `usePaginatedList` (base de `useProviderSearch` e `useBookings`); telas de lista usam `StatusTabs` + `BookingList`
 - Regras de status no app ficam em `src/utils/bookingRules.ts` (espelham a `BookingStatusPolicy` do backend)
-- Ainda falta: pagamento real (tela `pagamento/[id]` só carrega o agendamento), reviews, notificações, telas de perfil
+- Pagamento: Pix (QR + copia e cola) e cartão (Checkout Pro) via `PaymentService` + `usePayment` (polling); prestador conecta a conta MP em Serviços
+- Ainda falta: reviews, notificações, telas de perfil
 
 ### Backend (quase completo)
 - Auth, User, Category, Provider, Booking, Review: 100%
-- Payment: 60% (falta Mercado Pago real — ver TODOs em `PaymentService.kt`)
+- Payment: Mercado Pago com split (OAuth do prestador em `SellerAccountService`, tokens cifrados com `TokenCipher`, comissão via `application_fee`/`marketplace_fee`). Pronto, mas **nunca testado com credenciais reais** — ver "Configurar quando as credenciais chegarem" em `docs/REQUISITOS.md` 3.5
 - Notification: 20% (falta FCM + Spring Mail — ver TODOs em `NotificationService.kt`)
 
 ### Pendências prioritárias
-1. Pagamento com Mercado Pago (Pix + Checkout Pro, split) — `docs/REQUISITOS.md` 3.5
+1. Testar pagamento no sandbox do MP assim que houver credenciais (3.5); depois avaliações (3.6)
 2. Integrar FCM e e-mail no backend (notificações, 3.7)
 3. Implementar telas de perfil (editar, notificações, configurações, ajuda)
 4. Adicionar testes unitários e E2E

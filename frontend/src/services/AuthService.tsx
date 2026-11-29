@@ -65,6 +65,6 @@ export function AuthServiceProvider({ children }: { children: React.ReactNode })
 
 export function useAuthService() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuthService must be used inside AuthServiceProvider');
+  if (!ctx) throw new Error('useAuthService deve ser usado dentro de AuthServiceProvider');
   return ctx;
 }

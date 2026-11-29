@@ -18,6 +18,8 @@ data class ProviderSummaryResponse(
     val completedJobs: Int,
     val verified: Boolean,
     val available: Boolean,
+    /** Disponível e com conta Mercado Pago conectada: só assim o cliente pode agendar (e depois pagar). */
+    val acceptingBookings: Boolean,
     val rating: Double,
     val reviewCount: Long,
     val latitude: Double?,
@@ -38,7 +40,8 @@ data class ProviderServiceResponse(
 class ProviderService(
     private val providerRepository: ProviderRepository,
     private val providerServiceEntityRepository: ProviderServiceEntityRepository,
-    private val reviewRepository: ReviewRepository
+    private val reviewRepository: ReviewRepository,
+    private val paymentReadiness: PaymentReadiness
 ) {
 
     fun searchProviders(
@@ -70,7 +73,7 @@ class ProviderService(
 
     fun getProviderById(providerId: UUID): ProviderSummaryResponse {
         val provider = providerRepository.findById(providerId)
-            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Provider not found") }
+            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Profissional não encontrado.") }
         return provider.toSummaryResponse()
     }
 
@@ -91,6 +94,7 @@ class ProviderService(
             completedJobs = completedJobs,
             verified = verified,
             available = available,
+            acceptingBookings = available && paymentReadiness.isReady(id),
             rating = avgRating,
             reviewCount = reviewCount,
             latitude = latitude,

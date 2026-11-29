@@ -184,13 +184,15 @@ export default function PrestadorScreen() {
           <Text style={styles.price}>{formatPriceFrom(provider.priceRange.min)}</Text>
         </View>
         <TouchableOpacity
-          style={[styles.agendarBtn, (!provider.available || !selectedService) && styles.agendarBtnDisabled]}
+          style={[styles.agendarBtn, (!provider.acceptingBookings || !selectedService) && styles.agendarBtnDisabled]}
           onPress={handleAgendar}
-          disabled={!provider.available || !selectedService}
+          disabled={!provider.acceptingBookings || !selectedService}
         >
           <Ionicons name="calendar-outline" size={20} color={Colors.white} />
           <Text style={styles.agendarText}>
-            {!selectedService ? 'Selecione um serviço' : 'Agendar serviço'}
+            {!provider.acceptingBookings
+              ? 'Indisponível no momento'
+              : !selectedService ? 'Selecione um serviço' : 'Agendar serviço'}
           </Text>
         </TouchableOpacity>
       </View>

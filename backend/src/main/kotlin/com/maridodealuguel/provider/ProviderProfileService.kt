@@ -17,29 +17,29 @@ import java.util.UUID
 
 /** Corpo de `POST` e `PUT /providers/me`. */
 data class ProviderProfileRequest(
-    @field:Size(max = 1000, message = "Bio must have at most 1000 characters")
+    @field:Size(max = 1000, message = "A descrição pode ter no máximo 1000 caracteres.")
     val bio: String? = null,
-    @field:Size(max = 50, message = "Response time must have at most 50 characters")
+    @field:Size(max = 50, message = "O tempo de resposta pode ter no máximo 50 caracteres.")
     val responseTime: String? = null,
-    @field:DecimalMin("-90.0", message = "Invalid latitude")
-    @field:DecimalMax("90.0", message = "Invalid latitude")
+    @field:DecimalMin("-90.0", message = "Latitude inválida.")
+    @field:DecimalMax("90.0", message = "Latitude inválida.")
     val latitude: Double? = null,
-    @field:DecimalMin("-180.0", message = "Invalid longitude")
-    @field:DecimalMax("180.0", message = "Invalid longitude")
+    @field:DecimalMin("-180.0", message = "Longitude inválida.")
+    @field:DecimalMax("180.0", message = "Longitude inválida.")
     val longitude: Double? = null,
     val available: Boolean = true
 )
 
 /** Corpo de `POST /providers/me/services` e `PUT /providers/me/services/{id}`. */
 data class ProviderServiceRequest(
-    @field:NotNull(message = "Category is required")
+    @field:NotNull(message = "Escolha a categoria.")
     val categoryId: Int? = null,
-    @field:NotBlank(message = "Service name is required")
-    @field:Size(max = 255, message = "Service name must have at most 255 characters")
+    @field:NotBlank(message = "Informe o nome do serviço.")
+    @field:Size(max = 255, message = "O nome do serviço pode ter no máximo 255 caracteres.")
     val serviceName: String? = null,
-    @field:PositiveOrZero(message = "Price must be zero or positive")
+    @field:PositiveOrZero(message = "O preço não pode ser negativo.")
     val priceMin: BigDecimal? = null,
-    @field:PositiveOrZero(message = "Price must be zero or positive")
+    @field:PositiveOrZero(message = "O preço não pode ser negativo.")
     val priceMax: BigDecimal? = null
 )
 
@@ -61,11 +61,11 @@ class ProviderProfileService(
     @Transactional
     fun createProfile(userId: UUID, request: ProviderProfileRequest): ProviderSummaryResponse {
         if (providerRepository.findByUserId(userId) != null) {
-            throw ApiException(HttpStatus.CONFLICT, "Provider profile already exists")
+            throw ApiException(HttpStatus.CONFLICT, "Você já tem um perfil de profissional.")
         }
         validateCoordinates(request)
         val user = userRepository.findById(userId)
-            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "User not found") }
+            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Usuário não encontrado.") }
 
         val provider = Provider(user = user).apply { applyFrom(request) }
         return providerService.summaryOf(providerRepository.save(provider))
@@ -111,24 +111,24 @@ class ProviderProfileService(
 
     private fun findOwn(userId: UUID): Provider =
         providerRepository.findByUserId(userId)
-            ?: throw ApiException(HttpStatus.NOT_FOUND, "Provider profile not found")
+            ?: throw ApiException(HttpStatus.NOT_FOUND, "Complete seu perfil de profissional primeiro.")
 
     /** Serviço de outro prestador responde 404, como se não existisse. */
     private fun findOwnService(userId: UUID, serviceId: Int): ProviderServiceEntity {
         val provider = findOwn(userId)
         return providerServiceEntityRepository.findById(serviceId)
             .filter { it.provider.id == provider.id }
-            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Service not found") }
+            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Serviço não encontrado.") }
     }
 
     /** `@Valid` já garante a categoria; o `null` aqui só satisfaz o tipo. */
     private fun findCategory(categoryId: Int?) =
-        categoryRepository.findById(categoryId ?: throw ApiException(HttpStatus.BAD_REQUEST, "Category is required"))
-            .orElseThrow { ApiException(HttpStatus.BAD_REQUEST, "Category not found") }
+        categoryRepository.findById(categoryId ?: throw ApiException(HttpStatus.BAD_REQUEST, "Escolha a categoria."))
+            .orElseThrow { ApiException(HttpStatus.BAD_REQUEST, "Categoria não encontrada.") }
 
     private fun validateCoordinates(request: ProviderProfileRequest) {
         if ((request.latitude == null) != (request.longitude == null)) {
-            throw ApiException(HttpStatus.BAD_REQUEST, "Latitude and longitude must be informed together")
+            throw ApiException(HttpStatus.BAD_REQUEST, "Informe latitude e longitude juntas.")
         }
     }
 
@@ -136,7 +136,7 @@ class ProviderProfileService(
         val min = request.priceMin
         val max = request.priceMax
         if (min != null && max != null && min > max) {
-            throw ApiException(HttpStatus.BAD_REQUEST, "Minimum price cannot be greater than maximum price")
+            throw ApiException(HttpStatus.BAD_REQUEST, "O preço mínimo não pode ser maior que o máximo.")
         }
     }
 

@@ -29,7 +29,7 @@ class UserService(
 
     fun getUserById(userId: UUID): User {
         return userRepository.findById(userId)
-            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "User not found") }
+            .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Usuário não encontrado.") }
     }
 
     fun getUserProfile(userId: UUID): UserProfileResponse {

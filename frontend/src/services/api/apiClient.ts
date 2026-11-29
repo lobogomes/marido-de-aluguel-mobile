@@ -61,7 +61,7 @@ async function parse<T>(response: Response): Promise<T> {
 
   if (!response.ok) {
     // Formato do GlobalExceptionHandler: { status, error, message, fieldErrors }
-    throw new ApiError(response.status, data?.message ?? `Erro ${response.status}`, data?.fieldErrors ?? null);
+    throw new ApiError(response.status, data?.message ?? fallbackMessage(response.status), data?.fieldErrors ?? null);
   }
   return data as T;
 }
@@ -78,4 +78,18 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   return parse<T>(response);
+}
+
+/**
+ * Texto em português quando a resposta não traz `message` (ex.: 401 do filtro de segurança,
+ * 502 de um proxy). As mensagens do backend já vêm em português.
+ */
+export function fallbackMessage(status: number): string {
+  if (status === 401) return 'Sua sessão expirou. Entre novamente.';
+  if (status === 403) return 'Você não tem permissão para fazer isso.';
+  if (status === 404) return 'Não encontrado.';
+  if (status === 409) return 'Não foi possível concluir: os dados mudaram. Atualize e tente de novo.';
+  if (status === 429) return 'Muitas tentativas. Aguarde um pouco e tente de novo.';
+  if (status >= 500) return 'O servidor está com problemas. Tente novamente em instantes.';
+  return 'Não foi possível concluir a operação. Tente novamente.';
 }

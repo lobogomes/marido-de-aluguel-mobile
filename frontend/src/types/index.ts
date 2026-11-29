@@ -37,6 +37,8 @@ export type Provider = {
   completedJobs: number;
   verified: boolean;
   available: boolean;
+  /** Disponível e com conta Mercado Pago conectada: só assim dá para agendar. */
+  acceptingBookings: boolean;
   phone?: string;
   /** Serviços com categoria e preço (`services` traz só os nomes). */
   offers: ProviderOffer[];
@@ -128,12 +130,33 @@ export type User = {
   services?: string[];
 };
 
-export type PaymentMethod = {
+/** Como o cliente paga: Pix no app ou cartão pelo Checkout Pro do Mercado Pago. */
+export type PaymentOption = 'pix' | 'cartao';
+
+export type PaymentStatus = 'pendente' | 'aprovado' | 'recusado' | 'estornado';
+
+export type Payment = {
   id: string;
-  type: 'credito' | 'debito' | 'pix';
-  label: string;
-  last4?: string;
-  icon: string;
+  bookingId: string;
+  option: PaymentOption;
+  status: PaymentStatus;
+  amount: number;
+  /** Pix copia e cola. */
+  pixCode?: string;
+  /** Imagem do QR Pix (PNG em Base64, sem o prefixo `data:`). */
+  pixQrBase64?: string;
+  /** Link do Checkout Pro. */
+  checkoutUrl?: string;
+  /** Validade do QR ou do link, ISO local do servidor. */
+  expiresAt?: string;
+};
+
+/** Conta Mercado Pago do prestador, onde ele recebe pelos serviços. */
+export type SellerAccount = {
+  /** `false` enquanto a plataforma não tiver as credenciais do Mercado Pago. */
+  configured: boolean;
+  connected: boolean;
+  liveMode?: boolean;
 };
 
 export type FilterOptions = {
@@ -214,6 +237,7 @@ export type ApiProvider = {
   completedJobs: number;
   verified: boolean;
   available: boolean;
+  acceptingBookings: boolean;
   rating: number;
   reviewCount: number;
   latitude: number | null;
@@ -284,6 +308,33 @@ export type ApiProviderServiceRequest = {
   serviceName: string;
   priceMin: number | null;
   priceMax: number | null;
+};
+
+export type ApiPaymentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REFUNDED';
+
+/** Resposta de `POST /payments` e `GET /payments/booking/{id}`. */
+export type ApiPayment = {
+  id: string;
+  bookingId: string;
+  method: ApiPaymentMethod;
+  status: ApiPaymentStatus;
+  amount: number;
+  platformFee: number | null;
+  mpPaymentId: string | null;
+  mpQrCode: string | null;
+  mpQrCodeBase64: string | null;
+  checkoutUrl: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+};
+
+/** Resposta de `GET /providers/me/mercadopago`. */
+export type ApiSellerAccountStatus = {
+  configured: boolean;
+  connected: boolean;
+  mpUserId: string | null;
+  liveMode: boolean | null;
+  connectedAt: string | null;
 };
 
 /** Resposta de `GET /users/me`. */

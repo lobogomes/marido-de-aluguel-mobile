@@ -396,21 +396,54 @@ _Implementado em `feat/provider-side` com testes unitários. O aceite ponta a po
 
 ### 3.5 Pagamento — `pagamento/[id]`
 
-Decisão de produto: o cliente **paga depois** do serviço concluído.
+Decisão de produto: o cliente **paga depois** do serviço concluído. Split obrigatório (decisão de 2026-11-29): o dinheiro cai na conta Mercado Pago do prestador e a comissão da plataforma é retida na hora.
 
 | Ação | Endpoint |
 |---|---|
-| Iniciar pagamento | `POST /payments` `{ bookingId, method }` (o valor é o `finalPrice`, calculado no servidor) |
+| Iniciar pagamento | `POST /payments` `{ bookingId, method }` — `PIX` gera QR; `CREDIT_CARD`/`DEBIT_CARD` devolvem o link do Checkout Pro. O valor é o `finalPrice`, calculado no servidor |
 | Consultar | `GET /payments/booking/{bookingId}` |
+| Conta do prestador | `GET /providers/me/mercadopago` · `POST /providers/me/mercadopago/connect` (URL do OAuth) · `DELETE /providers/me/mercadopago` |
+| Volta do OAuth / do Checkout Pro | `GET /api/public/mercadopago/oauth/callback` · `GET /api/public/mercadopago/return` (páginas simples; quem decide é o webhook) |
 
-- [ ] BACK — integrar Mercado Pago (TODOs em `PaymentService.kt`): Pix com QR + copia e cola; cartão via Checkout Pro
-- [ ] BACK — split marketplace: repasse ao prestador + comissão da plataforma (5%)
+Como funciona o split:
+1. O prestador conecta a conta dele (OAuth do marketplace). Os tokens ficam cifrados (AES-GCM) na tabela `seller_accounts` e são renovados sozinhos quando faltam menos de 7 dias para vencer.
+2. O pagamento é criado **com o token do prestador**, com a comissão em `application_fee` (Pix) ou `marketplace_fee` (Checkout Pro). O MP separa os valores.
+3. O webhook acha o pagamento (pelo id do MP ou pelo `?ref=` na `notification_url`), consulta o MP com o token do prestador e só aprova se `external_reference` e valor baterem.
+
+- [x] BACK — integrar Mercado Pago: Pix com QR + copia e cola; cartão via Checkout Pro (sem boleto)
+- [x] BACK — split marketplace: OAuth do prestador + comissão da plataforma (`MP_MARKETPLACE_FEE_PERCENT`, padrão 5%)
 - [x] BACK — só permitir pagamento de agendamento `COMPLETED`; aprovação não deve mudar o status para `CONFIRMED`
-- [ ] FRONT — remover cartões fictícios; exibir QR Pix / abrir Checkout Pro
-- [ ] FRONT — consultar o status do pagamento até aprovar (polling) e mostrar confirmação
+- [x] BACK — sem conta conectada o pagamento responde `409`; refazer o pagamento cancela o Pix pendente anterior; aprovação por outra cobrança fecha o Pix aberto
+- [x] FRONT — remover cartões fictícios; exibir QR Pix / abrir Checkout Pro (`PaymentService`, `usePayment`)
+- [x] FRONT — consultar o status do pagamento até aprovar (polling a cada 5 s e ao voltar do navegador) e mostrar confirmação
 - [x] FRONT — botão "Pagar" só aparece em agendamentos concluídos e não pagos (`canPay`)
+- [x] FRONT — prestador conecta a conta em Serviços → Recebimentos; aviso em Pedidos enquanto não conectar
+- [ ] BACK — estorno (refund) e tratamento de chargeback
+- [x] PRODUTO — quem não conectou a conta não aparece na busca e não recebe agendamento (`409`); o detalhe mostra "Indisponível no momento" (`acceptingBookings`). O prestador é avisado em Pedidos e Serviços
 
 **Aceite:** pagamento Pix em sandbox do Mercado Pago muda o status para aprovado no app.
+
+#### Configurar quando as credenciais chegarem
+
+1. No [painel de integrações](https://www.mercadopago.com.br/developers/panel/app), criar a aplicação do **marketplace** (Checkout Pro + Pagamentos) e copiar as credenciais de teste.
+2. Em *Configurações de OAuth*, cadastrar a Redirect URL `https://<backend>/api/public/mercadopago/oauth/callback`.
+3. Em *Webhooks*, cadastrar `https://<backend>/api/payments/webhook` (evento *Pagamentos*) e copiar a assinatura secreta.
+4. Variáveis do backend:
+
+| Variável | O que é |
+|---|---|
+| `MP_CLIENT_ID` / `MP_CLIENT_SECRET` | APP_ID e Client Secret da aplicação (OAuth dos prestadores) |
+| `MP_ACCESS_TOKEN` | Access token do marketplace |
+| `MP_WEBHOOK_SECRET` | Assinatura secreta do webhook |
+| `MP_PUBLIC_BASE_URL` | URL pública do backend, sem `/api` (em dev, um túnel HTTPS como ngrok/cloudflared) |
+| `MP_NOTIFICATION_URL` | `https://<backend>/api/payments/webhook` |
+| `MP_TOKEN_ENCRYPTION_KEY` | `openssl rand -base64 32` (obrigatória fora de dev/test; trocar invalida as contas conectadas) |
+| `MP_SANDBOX` | `true` com credenciais de teste, `false` em produção |
+| `MP_MARKETPLACE_FEE_PERCENT` | Comissão da plataforma (padrão 5) |
+
+5. Teste ponta a ponta com **contas de teste** do MP (uma de vendedor para o prestador, uma de comprador para o cliente).
+
+_Implementado em `feat/payments-split` com testes unitários (backend: gateway com servidor HTTP simulado; app: polling e telas). Nada foi testado contra o Mercado Pago real: faltam as credenciais._
 
 ### 3.6 Avaliações
 
@@ -439,6 +472,17 @@ Decisão de produto: o cliente **paga depois** do serviço concluído.
 ### 3.9 Upload de foto
 
 - [ ] BACK/FRONT — foto de perfil (usuário e prestador) via Firebase Storage; salvar a URL em `avatarUrl`
+
+---
+
+### 3.10 Mensagens de erro em português
+
+- [x] BACK — toda `message` de erro e de validação em português (o app mostra direto ao usuário)
+- [x] BACK — `GlobalExceptionHandler`: JSON inválido, parâmetro inválido, rota inexistente → 400/404 com texto em português; erro inesperado → 500 genérico (detalhe só no log, nunca na resposta)
+- [x] BACK — tela de login do OAuth em português (`LoginPageController`), no lugar da página padrão do Spring
+- [x] FRONT — sem `message` do servidor (ex.: 401 do filtro, 502 de proxy), `fallbackMessage(status)` em português
+
+Regra: mensagem nova no backend já nasce em português.
 
 ---
 

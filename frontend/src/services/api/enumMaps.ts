@@ -1,9 +1,11 @@
 import {
   ApiBookingStatus,
   ApiPaymentMethod,
+  ApiPaymentStatus,
   ApiUrgencyLevel,
   BookingStatus,
-  PaymentMethod,
+  PaymentOption,
+  PaymentStatus,
   UrgencyLevel,
 } from '../../types';
 
@@ -31,11 +33,22 @@ export const URGENCY_FROM_API = {
 
 export const URGENCY_TO_API = invert(URGENCY_FROM_API) satisfies Record<UrgencyLevel, ApiUrgencyLevel>;
 
-type AppPaymentMethod = PaymentMethod['type'];
-
-/** O app não oferece boleto; só a ida (app → API) precisa ser completa. */
-export const PAYMENT_METHOD_TO_API = {
+/** Cartão vai como `CREDIT_CARD`: o Checkout Pro deixa o cliente escolher crédito ou débito lá. */
+export const PAYMENT_OPTION_TO_API = {
   pix: 'PIX',
-  credito: 'CREDIT_CARD',
-  debito: 'DEBIT_CARD',
-} as const satisfies Record<AppPaymentMethod, ApiPaymentMethod>;
+  cartao: 'CREDIT_CARD',
+} as const satisfies Record<PaymentOption, ApiPaymentMethod>;
+
+export const PAYMENT_OPTION_FROM_API = {
+  PIX: 'pix',
+  CREDIT_CARD: 'cartao',
+  DEBIT_CARD: 'cartao',
+  BOLETO: 'cartao',
+} as const satisfies Record<ApiPaymentMethod, PaymentOption>;
+
+export const PAYMENT_STATUS_FROM_API = {
+  PENDING: 'pendente',
+  APPROVED: 'aprovado',
+  REJECTED: 'recusado',
+  REFUNDED: 'estornado',
+} as const satisfies Record<ApiPaymentStatus, PaymentStatus>;

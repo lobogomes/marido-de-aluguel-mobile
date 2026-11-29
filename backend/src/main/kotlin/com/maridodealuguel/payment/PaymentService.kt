@@ -5,6 +5,7 @@ import com.maridodealuguel.booking.BookingStatus
 import com.maridodealuguel.common.ApiException
 import jakarta.validation.constraints.NotNull
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -72,7 +73,8 @@ class PaymentService(
     private val signatureVerifier: WebhookSignatureVerifier,
     private val sellerAccounts: SellerAccountService,
     private val properties: MercadoPagoProperties,
-    private val clock: Clock
+    private val clock: Clock,
+    private val events: ApplicationEventPublisher
 ) {
 
     private val logger = LoggerFactory.getLogger(PaymentService::class.java)
@@ -209,11 +211,13 @@ class PaymentService(
             paymentGateway.cancelPayment(openPix, sellerToken)
         }
 
+        val newlyApproved = payment.status != PaymentStatus.APPROVED && remote.status == PaymentStatus.APPROVED
         // O agendamento já está COMPLETED; aprovar o pagamento não muda o status dele.
         payment.status = remote.status
         payment.mpPaymentId = mpPaymentId
         payment.updatedAt = LocalDateTime.now(clock)
         paymentRepository.save(payment)
+        if (newlyApproved) events.publishEvent(PaymentApprovedEvent(payment.id))
     }
 
     fun getPaymentByBookingId(bookingId: UUID, userId: UUID): PaymentResponse {

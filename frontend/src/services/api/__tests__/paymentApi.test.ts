@@ -86,3 +86,20 @@ describe('sellerAccountApi', () => {
     expect(request).toHaveBeenNthCalledWith(3, '/providers/me/mercadopago', { method: 'DELETE' });
   });
 });
+
+describe('reviewApi', () => {
+  it('envia nota e comentário sem espaços; comentário vazio não vai', async () => {
+    const { reviewApi } = jest.requireActual('../reviewApi');
+    const apiReview = {
+      id: 'r1', bookingId: 'b1', clientId: 'u1', clientName: 'Ana', providerId: 'p1',
+      rating: 5, comment: 'Ótimo', createdAt: '2026-12-01T10:00:00',
+    };
+    request.mockResolvedValue(apiReview);
+
+    await reviewApi.create('b1', 5, '  Ótimo  ');
+    await reviewApi.create('b1', 3, '   ');
+
+    expect(request).toHaveBeenNthCalledWith(1, '/reviews', { method: 'POST', body: { bookingId: 'b1', rating: 5, comment: 'Ótimo' } });
+    expect(request).toHaveBeenNthCalledWith(2, '/reviews', { method: 'POST', body: { bookingId: 'b1', rating: 3, comment: undefined } });
+  });
+});

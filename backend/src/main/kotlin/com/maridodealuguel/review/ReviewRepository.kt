@@ -17,6 +17,10 @@ interface ReviewRepository : JpaRepository<Review, UUID> {
 
     fun countByProviderId(providerId: UUID): Long
 
+    /** Quais destes agendamentos já têm avaliação (uma consulta por página da lista). */
+    @Query("SELECT r.booking.id FROM Review r WHERE r.booking.id IN :bookingIds")
+    fun findReviewedBookingIds(@Param("bookingIds") bookingIds: Collection<UUID>): List<UUID>
+
     @Query("SELECT AVG(r.rating) FROM Review r WHERE r.provider.id = :providerId")
     fun findAverageRatingByProviderId(@Param("providerId") providerId: UUID): Double?
 }

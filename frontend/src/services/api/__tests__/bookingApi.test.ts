@@ -26,6 +26,7 @@ const apiBooking: ApiBooking = {
   estimatedPrice: 150,
   finalPrice: null,
   paid: false,
+  reviewed: false,
   createdAt: '2026-11-29T10:00:00',
 };
 
@@ -116,6 +117,7 @@ describe('bookingApi.list', () => {
       finalPrice: undefined,
       createdAt: '2026-11-29T10:00:00',
       paid: false,
+      reviewed: false,
     });
     expect(result.hasMore).toBe(false);
   });

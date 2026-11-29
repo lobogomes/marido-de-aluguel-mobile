@@ -8,7 +8,8 @@ App mobile + web para agendamento de serviços domésticos. Produto comercial.
 - **Backend:** Spring Boot 4.2 + Kotlin 2.4 (JDK 25) + PostgreSQL 19 + Redis 8
 - **Pagamento:** Mercado Pago
 - **Storage:** Firebase Storage
-- **Push Notifications:** Firebase Cloud Messaging (FCM)
+- **Push Notifications:** Expo Push Service (entrega via FCM no Android e APNs no iOS)
+- **E-mail:** Spring Mail + Thymeleaf (SMTP)
 - **Testes:** Jest + jest-expo (front), JUnit 5 + MockK (back)
 - **Infra:** Docker Compose, GitHub Actions, Git Flow
 
@@ -107,20 +108,23 @@ docker-compose up -d                 # PostgreSQL + Redis
 - Listas paginadas usam `usePaginatedList` (base de `useProviderSearch` e `useBookings`); telas de lista usam `StatusTabs` + `BookingList`
 - Regras de status no app ficam em `src/utils/bookingRules.ts` (espelham a `BookingStatusPolicy` do backend)
 - Pagamento: Pix (QR + copia e cola) e cartão (Checkout Pro) via `PaymentService` + `usePayment` (polling); prestador conecta a conta MP em Serviços
-- Ainda falta: reviews, notificações, telas de perfil
+- Avaliações: depois do pagamento (`ReviewService` + `ReviewModal`; "Avaliar" no card e na confirmação do pagamento)
+- Notificações: `PushService` (expo-notifications; registra o aparelho ao entrar, abre a tela certa ao tocar)
+- Conta: telas em `app/conta/` (editar com foto, notificações, endereços, senha e exclusão, ajuda) via `AccountService`; formulários usam `ModalHeader`, `TextField` e `PrimaryButton`
+- Ainda falta: refinar estilos web/mobile (T3.6)
 
 ### Backend (quase completo)
 - Auth, User, Category, Provider, Booking, Review: 100%
 - Payment: Mercado Pago com split (OAuth do prestador em `SellerAccountService`, tokens cifrados com `TokenCipher`, comissão via `application_fee`/`marketplace_fee`). Pronto, mas **nunca testado com credenciais reais** — ver "Configurar quando as credenciais chegarem" em `docs/REQUISITOS.md` 3.5
-- Notification: 20% (falta FCM + Spring Mail — ver TODOs em `NotificationService.kt`)
+- Notification: push (Expo Push Service) + e-mail (Spring Mail + Thymeleaf) disparados por eventos de domínio depois do commit (`NotificationListener`). Pronto, mas **sem credenciais** (EAS/Firebase, SMTP) — ver `docs/REQUISITOS.md` 3.7
+- User: perfil, preferências, endereços, troca de senha, exclusão de conta (anonimiza; `AccountDeletionCheck` bloqueia com pendência, `AccountDeletedEvent` limpa os outros módulos) e foto (`ImageSanitizer` regrava em JPEG 512 px; `AvatarStorage` em disco no dev, Firebase Storage em produção)
 
 ### Pendências prioritárias
-1. Testar pagamento no sandbox do MP assim que houver credenciais (3.5); depois avaliações (3.6)
-2. Integrar FCM e e-mail no backend (notificações, 3.7)
-3. Implementar telas de perfil (editar, notificações, configurações, ajuda)
-4. Adicionar testes unitários e E2E
-5. Configurar CI/CD (GitHub Actions)
-6. Documentar o projeto
+1. Testar com credenciais reais: Mercado Pago sandbox (3.5), EAS/Firebase e SMTP (3.7)
+2. Refinar estilos web/mobile (T3.6)
+3. Testes E2E e lint (Fase 4)
+4. Configurar CI/CD (GitHub Actions)
+5. Documentar o projeto
 
 ## Segurança (Spring Security)
 - JWT stateless com `JwtAuthFilter`

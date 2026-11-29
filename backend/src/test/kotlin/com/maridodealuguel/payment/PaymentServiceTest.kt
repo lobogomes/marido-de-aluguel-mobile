@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import java.math.BigDecimal
 import java.time.Clock
@@ -29,13 +30,14 @@ class PaymentServiceTest {
     private val gateway = mockk<PaymentGateway>()
     private val verifier = mockk<WebhookSignatureVerifier>()
     private val sellerAccounts = mockk<SellerAccountService>()
+    private val events = mockk<ApplicationEventPublisher>(relaxed = true)
     private val clock = Clock.fixed(Instant.parse("2026-12-01T15:00:00Z"), ZoneId.of("America/Sao_Paulo"))
     private val properties = MercadoPagoProperties(
         notificationUrl = "https://api.test/api/payments/webhook",
         marketplaceFeePercent = BigDecimal("5")
     )
     private val service = PaymentService(
-        paymentRepository, bookingRepository, gateway, verifier, sellerAccounts, properties, clock
+        paymentRepository, bookingRepository, gateway, verifier, sellerAccounts, properties, clock, events
     )
 
     private val validWebhook = WebhookRequest(signature = "ok", requestId = "r", dataId = "123456", type = "payment")
@@ -330,5 +332,18 @@ class PaymentServiceTest {
         val result = service.getPaymentByBookingId(payment.booking.id, payment.booking.provider.user.id)
 
         assertEquals(payment.id.toString(), result.id)
+    }
+
+    @Test
+    fun `aprovacao publica o evento uma vez so`() {
+        val payment = Fixtures.payment()
+        every { paymentRepository.findByMpPaymentId("123456") } returns payment
+        every { gateway.fetchPayment("123456", any()) } returns
+            GatewayPayment(PaymentStatus.APPROVED, BigDecimal("150.00"), payment.id.toString())
+
+        service.processWebhook(validWebhook)
+        service.processWebhook(validWebhook) // o MP reenvia notificações
+
+        verify(exactly = 1) { events.publishEvent(PaymentApprovedEvent(payment.id)) }
     }
 }

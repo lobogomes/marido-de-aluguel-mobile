@@ -447,33 +447,81 @@ _Implementado em `feat/payments-split` com testes unitários (backend: gateway c
 
 ### 3.6 Avaliações
 
-- [ ] FRONT — tela/modal de avaliação (nota 1–5 + comentário) após pagamento: `POST /reviews` `{ bookingId, rating, comment? }`
-- [ ] FRONT — card de agendamento concluído sem avaliação mostra "Avaliar"
+Fluxo: serviço concluído → cliente paga → cliente avalia (uma vez por agendamento).
+
+- [x] FRONT — modal de avaliação (nota 1–5 + comentário opcional) após pagamento: `POST /reviews` `{ bookingId, rating, comment? }` (`ReviewService`, `ReviewModal`); aparece logo na tela "Pagamento confirmado"
+- [x] FRONT — card de agendamento concluído e pago sem avaliação mostra "Avaliar" (`canReview`); concluído e não pago mostra "Pagar"
+- [x] BACK — só avalia depois do pagamento aprovado (`409` antes); comentário até 1000 caracteres; mensagens de validação em português
+- [x] BACK — `BookingResponse.reviewed` (uma consulta por página, junto com `paid`)
 
 ### 3.7 Notificações
 
-- [ ] BACK — implementar `NotificationService` (FCM + e-mail) e chamá-lo nas mudanças de status e no pagamento aprovado
-- [ ] BACK — endpoint para registrar o token do dispositivo (`POST /users/me/devices`)
-- [ ] FRONT — `expo-notifications`: pedir permissão, obter token, enviar ao backend
-- [ ] FRONT — tocar na notificação abre o agendamento
+**Decisão (2026-11-29):** push pelo **Expo Push Service**. O backend manda para o Expo, que entrega via FCM (Android) e APNs (iOS). Mandar direto ao FCM não chegaria ao iOS (o token do iOS é de APNs), e assim o backend não guarda segredo do Firebase. O FCM continua sendo o transporte no Android: a chave dele vai para o EAS. Troca fácil: `PushGateway` é uma interface.
 
-### 3.8 Perfil — 8 itens do menu sem ação
+| Quando | Quem recebe | Push | E-mail |
+|---|---|---|---|
+| Novo pedido | prestador | ✔ | ✔ |
+| Pedido confirmado / iniciado | cliente | ✔ | — |
+| Serviço concluído (hora de pagar) | cliente | ✔ (abre o pagamento) | ✔ |
+| Recusado pelo prestador / cancelado pelo cliente | a outra parte | ✔ | ✔ |
+| Pagamento aprovado | cliente e prestador (com o valor líquido) | ✔ | ✔ |
+| Nova avaliação | prestador | ✔ | — |
+| Perfil criado sem Mercado Pago | prestador | ✔ | ✔ |
 
-| Item | Precisa |
+- [x] BACK — `NotificationService` (push + e-mail) acionado por eventos de domínio (`BookingCreatedEvent`, `BookingStatusChangedEvent`, `PaymentApprovedEvent`, `ReviewCreatedEvent`, `ProviderProfileCreatedEvent`) **depois do commit** e em segundo plano; falha de envio só vai para o log
+- [x] BACK — `POST /users/me/devices` `{ token, platform }` e `DELETE /users/me/devices?token=`; token que o Expo diz não existir mais é apagado
+- [x] BACK — e-mail com template Thymeleaf (`templates/email/notification.html`), textos em `NotificationMessages`
+- [x] FRONT — `expo-notifications`: pede permissão, obtém o token e envia ao backend ao entrar; logout desregistra (`PushService`)
+- [x] FRONT — tocar na notificação abre a tela certa (pagamento, agendamentos, pedidos ou serviços), também com o app fechado
+- [ ] FRONT — preferências de notificação (3.8)
+- [ ] BACK — conferir os *receipts* do Expo (hoje só os *tickets* do envio)
+
+#### Configurar push e e-mail
+
+1. **EAS:** `npx eas init` no `frontend` (grava `extra.eas.projectId` no `app.json`; sem ele o app não pede token).
+2. **Android (FCM):** criar o projeto no Firebase, baixar o `google-services.json` para `frontend/` (com `"android": { "googleServicesFile": "./google-services.json" }` no `app.json`) e subir a chave da conta de serviço do FCM V1 no EAS (`eas credentials`).
+3. **iOS (APNs):** `eas credentials` gera ou usa a chave APNs da conta Apple Developer.
+4. **Testar em build de desenvolvimento** (`eas build --profile development`): o Expo Go não recebe push remoto no Android.
+5. **E-mail:** SMTP de um serviço transacional (Brevo, Resend, SES…):
+
+| Variável | O que é |
 |---|---|
-| Editar perfil | FRONT — tela usando `GET`/`PUT /users/me` (API pronta) |
-| Notificações | FRONT — preferências; BACK — onde salvar |
-| Formas de pagamento | Avaliar se é necessário (Mercado Pago guarda os cartões) |
-| Endereços salvos | BACK — CRUD `/users/me/addresses`; FRONT — tela |
-| Central de ajuda | FRONT — tela estática / link WhatsApp |
-| Avaliar o app | FRONT — `expo-store-review` |
-| Privacidade / Termos | FRONT — telas estáticas ou WebView |
+| `MAIL_ENABLED` | `true` para enviar (padrão `false`: só registra no log) |
+| `MAIL_HOST` / `MAIL_PORT` | Servidor SMTP |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | Credenciais SMTP |
+| `MAIL_FROM` | Remetente, ex.: `Marido de Aluguel <nao-responda@seudominio.com.br>` (domínio com SPF/DKIM) |
+| `EXPO_ACCESS_TOKEN` | Só se ligar o "Enhanced security for push" no projeto Expo |
+| `PUSH_ENABLED` | `false` desliga o push (padrão `true`) |
+
+_Implementado em `feat/notifications` com testes unitários. Nada foi enviado de verdade: faltam o projeto EAS/Firebase e o SMTP._
+
+### 3.8 Perfil e conta
+
+| Item | Como ficou |
+|---|---|
+| Editar perfil | `conta/editar`: foto, nome e telefone (máscara). E-mail é o login e não muda. `PUT /users/me` valida nome e telefone e **não aceita mais `avatarUrl`** (a foto só muda pelo upload) |
+| Notificações | `conta/notificacoes`: push e e-mail liga/desliga (`PUT /users/me/preferences`); o `NotificationService` respeita |
+| Formas de pagamento | **Removido**: o Mercado Pago guarda os cartões no Checkout Pro |
+| Endereços salvos | `conta/enderecos` e `conta/endereco`: até 10, um padrão (`/users/me/addresses`). O padrão já vem preenchido no novo agendamento, com atalhos para os outros |
+| Senha e conta | `conta/seguranca`: trocar senha (exige a atual) e **excluir conta** (exige a senha) |
+| Central de ajuda | `conta/ajuda`: perguntas frequentes + e-mail/WhatsApp do suporte (`EXPO_PUBLIC_SUPPORT_*`) |
+| Avaliar o app | `expo-store-review`; antes de publicar, avisa que ainda não está disponível |
+| Privacidade / Termos | Abrem `EXPO_PUBLIC_PRIVACY_URL` / `EXPO_PUBLIC_TERMS_URL`; sem URL, "em breve" (o texto é a T6.3) |
+
+**Excluir conta (LGPD e exigência da App Store/Google Play):** anonimiza nome, e-mail, telefone, foto e endereços e mantém o histórico de agendamentos e pagamentos, que também é da outra parte. É bloqueada com agendamento em aberto ou serviço concluído sem pagar (`AccountDeletionCheck`). Na mesma transação: apaga os aparelhos do push, a conta do Mercado Pago do prestador e todas as sessões OAuth; o perfil de prestador sai da busca (`AccountDeletedEvent`).
+
+- [ ] BACK — trocar a senha ainda não derruba as outras sessões abertas (o refresh token dura até 7 dias)
 
 ### 3.9 Upload de foto
 
-- [ ] BACK/FRONT — foto de perfil (usuário e prestador) via Firebase Storage; salvar a URL em `avatarUrl`
+- [x] BACK/FRONT — `POST /users/me/avatar` (multipart, até 5 MB) e `DELETE /users/me/avatar`. O app recorta em quadrado e reduz para 512 px (`expo-image-picker` + `expo-image-manipulator`)
+- [x] BACK — o servidor só aceita JPEG/PNG de verdade (pelo conteúdo), confere as dimensões antes de abrir (contra "bomba" de descompressão) e **regrava em JPEG de 512 px**: remove EXIF, inclusive a localização em que a foto foi tirada
+- [x] BACK — `AvatarStorage`: em disco no dev (`/api/public/avatars/...`) e **Firebase Storage** em produção (token de download por foto; o bucket não precisa ser público)
+- A mesma foto aparece para o cliente e no perfil de prestador (o prestador usa a foto do usuário)
 
----
+Configurar o Firebase Storage em produção: `STORAGE_PROVIDER=firebase`, `FIREBASE_STORAGE_BUCKET` (ex.: `projeto.appspot.com`) e `FIREBASE_CREDENTIALS_JSON` (conteúdo do JSON da conta de serviço, com permissão de Storage). `APP_PUBLIC_BASE_URL` só vale para o modo em disco.
+
+_Implementado em `feat/profile` com testes unitários. O Firebase Storage não foi testado de verdade (faltam as credenciais)._
 
 ### 3.10 Mensagens de erro em português
 

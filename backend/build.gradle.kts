@@ -27,12 +27,18 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-mail")
+    implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
+    // Firebase Storage (fotos de perfil); só é usado com app.storage.provider=firebase
+    implementation("com.google.firebase:firebase-admin:9.4.3")
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
 
     // Database
     implementation("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
+
+    // Dev: restart automático ao recompilar (não entra no bootJar)
+    developmentOnly("org.springframework.boot:spring-boot-devtools")
 
     // Kotlin
     implementation("tools.jackson.module:jackson-module-kotlin")

@@ -5,6 +5,7 @@ import com.maridodealuguel.payment.PaymentRepository
 import com.maridodealuguel.payment.PaymentStatus
 import com.maridodealuguel.provider.PaymentReadiness
 import com.maridodealuguel.provider.ProviderRepository
+import com.maridodealuguel.review.ReviewRepository
 import com.maridodealuguel.testing.Fixtures
 import com.maridodealuguel.user.UserRepository
 import io.mockk.every
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
 import org.springframework.http.HttpStatus
@@ -29,13 +31,18 @@ class BookingServiceTest {
     private val providerRepository = mockk<ProviderRepository>()
     private val paymentRepository = mockk<PaymentRepository>()
     private val readiness = mockk<PaymentReadiness>()
-    private val service = BookingService(bookingRepository, userRepository, providerRepository, mockk(), paymentRepository, readiness)
+    private val reviewRepository = mockk<ReviewRepository>()
+    private val events = mockk<ApplicationEventPublisher>(relaxed = true)
+    private val service = BookingService(
+        bookingRepository, userRepository, providerRepository, mockk(), paymentRepository, readiness, reviewRepository, events
+    )
 
     private fun givenBooking(status: BookingStatus): Booking {
         val booking = Fixtures.booking(status = status)
         every { bookingRepository.findById(booking.id) } returns Optional.of(booking)
         every { bookingRepository.save(any()) } answers { firstArg() }
         every { paymentRepository.findByBookingId(booking.id) } returns null
+        every { reviewRepository.findByBookingId(booking.id) } returns null
         return booking
     }
 
@@ -150,11 +157,14 @@ class BookingServiceTest {
         every {
             paymentRepository.findByBookingIdInAndStatus(listOf(paidBooking.id, unpaidBooking.id), PaymentStatus.APPROVED)
         } returns listOf(Fixtures.payment(booking = paidBooking).apply { status = PaymentStatus.APPROVED })
+        every { reviewRepository.findReviewedBookingIds(listOf(paidBooking.id, unpaidBooking.id)) } returns listOf(paidBooking.id)
 
         val result = service.getBookingsByClient(paidBooking.client.id, null, 0, 20)
 
         assertTrue(result.content.single { it.id == paidBooking.id.toString() }.paid)
         assertFalse(result.content.single { it.id == unpaidBooking.id.toString() }.paid)
+        assertTrue(result.content.single { it.id == paidBooking.id.toString() }.reviewed)
+        assertFalse(result.content.single { it.id == unpaidBooking.id.toString() }.reviewed)
     }
 
     @Test
@@ -218,5 +228,27 @@ class BookingServiceTest {
 
         assertEquals(BookingStatus.PENDING, result.status)
         assertFalse(result.paid)
+    }
+
+    @Test
+    fun `mudar o status publica o evento com quem mudou`() {
+        val booking = givenBooking(BookingStatus.PENDING)
+
+        update(booking, booking.provider.user.id, BookingStatus.CONFIRMED)
+
+        verify {
+            events.publishEvent(
+                BookingStatusChangedEvent(booking.id, BookingStatus.PENDING, BookingStatus.CONFIRMED, byProvider = true)
+            )
+        }
+    }
+
+    @Test
+    fun `transicao recusada nao publica evento`() {
+        val booking = givenBooking(BookingStatus.PENDING)
+
+        assertThrows<ApiException> { update(booking, booking.client.id, BookingStatus.CONFIRMED) }
+
+        verify(exactly = 0) { events.publishEvent(any<Any>()) }
     }
 }

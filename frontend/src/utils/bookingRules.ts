@@ -40,3 +40,8 @@ export const ACTION_TARGET_STATUS = {
   iniciar: 'em_andamento',
   concluir: 'concluido',
 } as const satisfies Record<ProviderBookingAction, BookingStatus>;
+
+/** Avaliação vem depois do pagamento: concluído, pago e ainda não avaliado. */
+export function canReview(booking: Pick<Booking, 'status' | 'paid' | 'reviewed'>): boolean {
+  return booking.status === 'concluido' && booking.paid && !booking.reviewed;
+}

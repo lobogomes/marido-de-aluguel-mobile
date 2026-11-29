@@ -4,13 +4,17 @@ import com.maridodealuguel.booking.BookingRepository
 import com.maridodealuguel.booking.BookingStatus
 import com.maridodealuguel.common.ApiException
 import com.maridodealuguel.common.PageResponse
+import com.maridodealuguel.payment.PaymentRepository
+import com.maridodealuguel.payment.PaymentStatus
 import com.maridodealuguel.provider.ProviderRepository
 import com.maridodealuguel.user.UserRepository
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Size
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -18,9 +22,12 @@ import java.util.UUID
 
 data class CreateReviewRequest(
     @field:NotNull(message = "Informe o agendamento.")
-    val bookingId: UUID,
-    @field:Min(1) @field:Max(5)
-    val rating: Int,
+    val bookingId: UUID? = null,
+    @field:NotNull(message = "Escolha uma nota de 1 a 5.")
+    @field:Min(1, message = "Escolha uma nota de 1 a 5.")
+    @field:Max(5, message = "Escolha uma nota de 1 a 5.")
+    val rating: Int? = null,
+    @field:Size(max = 1000, message = "O comentário pode ter no máximo 1000 caracteres.")
     val comment: String? = null
 )
 
@@ -40,12 +47,19 @@ class ReviewService(
     private val reviewRepository: ReviewRepository,
     private val bookingRepository: BookingRepository,
     private val userRepository: UserRepository,
-    private val providerRepository: ProviderRepository
+    private val providerRepository: ProviderRepository,
+    private val paymentRepository: PaymentRepository,
+    private val events: ApplicationEventPublisher
 ) {
 
+    /** Avaliação depois do serviço concluído **e pago** (o fluxo do app: conclui → paga → avalia). */
     @Transactional
     fun createReview(clientId: UUID, request: CreateReviewRequest): ReviewResponse {
-        val booking = bookingRepository.findById(request.bookingId)
+        // `@Valid` já garante os dois; os `?:` só satisfazem o tipo.
+        val bookingId = request.bookingId ?: throw ApiException(HttpStatus.BAD_REQUEST, "Informe o agendamento.")
+        val rating = request.rating ?: throw ApiException(HttpStatus.BAD_REQUEST, "Escolha uma nota de 1 a 5.")
+
+        val booking = bookingRepository.findById(bookingId)
             .orElseThrow { ApiException(HttpStatus.NOT_FOUND, "Agendamento não encontrado.") }
 
         if (booking.client.id != clientId) {
@@ -56,7 +70,11 @@ class ReviewService(
             throw ApiException(HttpStatus.BAD_REQUEST, "Só é possível avaliar serviços concluídos.")
         }
 
-        if (reviewRepository.findByBookingId(request.bookingId) != null) {
+        if (paymentRepository.findByBookingId(bookingId)?.status != PaymentStatus.APPROVED) {
+            throw ApiException(HttpStatus.CONFLICT, "Você poderá avaliar depois de pagar o serviço.")
+        }
+
+        if (reviewRepository.findByBookingId(bookingId) != null) {
             throw ApiException(HttpStatus.CONFLICT, "Este agendamento já foi avaliado.")
         }
 
@@ -67,11 +85,12 @@ class ReviewService(
             booking = booking,
             client = client,
             provider = booking.provider,
-            rating = request.rating,
-            comment = request.comment
+            rating = rating,
+            comment = request.comment?.trim()?.ifEmpty { null }
         )
 
         val saved = reviewRepository.save(review)
+        events.publishEvent(ReviewCreatedEvent(saved.id))
         return saved.toResponse()
     }
 

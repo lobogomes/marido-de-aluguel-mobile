@@ -12,4 +12,6 @@ interface BookingRepository : JpaRepository<Booking, UUID> {
     fun findByProviderId(providerId: UUID, pageable: Pageable): Page<Booking>
     fun findByClientIdAndStatusIn(clientId: UUID, statuses: Collection<BookingStatus>, pageable: Pageable): Page<Booking>
     fun findByProviderIdAndStatusIn(providerId: UUID, statuses: Collection<BookingStatus>, pageable: Pageable): Page<Booking>
+    fun existsByClientIdAndStatusIn(clientId: UUID, statuses: Collection<BookingStatus>): Boolean
+    fun existsByProviderUserIdAndStatusIn(providerUserId: UUID, statuses: Collection<BookingStatus>): Boolean
 }

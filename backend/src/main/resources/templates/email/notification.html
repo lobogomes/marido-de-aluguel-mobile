@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${title}">Marido de Aluguel</title>
+</head>
+<body style="margin:0;padding:0;background:#F5F6FA;font-family:Arial,Helvetica,sans-serif;color:#1A1A2E;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F6FA;padding:24px 0;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+               style="max-width:520px;background:#FFFFFF;border-radius:16px;padding:32px;">
+          <tr>
+            <td style="font-size:14px;color:#FF6B35;font-weight:bold;padding-bottom:16px;">Marido de Aluguel</td>
+          </tr>
+          <tr>
+            <td style="font-size:22px;font-weight:bold;padding-bottom:12px;" th:text="${title}">Título</td>
+          </tr>
+          <tr>
+            <td style="font-size:15px;line-height:22px;padding-bottom:8px;">
+              Olá, <span th:text="${name}">Fulano</span>!
+            </td>
+          </tr>
+          <tr>
+            <td style="font-size:15px;line-height:22px;padding-bottom:16px;" th:text="${message}">Mensagem</td>
+          </tr>
+          <tr th:each="line : ${details}">
+            <td style="font-size:14px;line-height:20px;color:#6B7280;" th:text="${line}">Detalhe</td>
+          </tr>
+          <tr>
+            <td style="font-size:14px;line-height:20px;padding-top:24px;color:#6B7280;">
+              Abra o app para ver os detalhes.
+            </td>
+          </tr>
+        </table>
+        <p style="font-size:12px;color:#9CA3AF;padding-top:16px;">
+          Você recebeu este e-mail porque tem uma conta no Marido de Aluguel.
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

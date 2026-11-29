@@ -13,6 +13,9 @@ import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.MultipartException
+import org.springframework.web.multipart.support.MissingServletRequestPartException
 import org.springframework.web.servlet.resource.NoResourceFoundException
 import java.time.LocalDateTime
 
@@ -58,6 +61,14 @@ class GlobalExceptionHandler {
         logger.debug("Parâmetro inválido: {}", ex.message)
         return respond(HttpStatus.BAD_REQUEST, "Requisição inválida.")
     }
+
+    @ExceptionHandler(MaxUploadSizeExceededException::class)
+    fun handleTooLarge(ex: MaxUploadSizeExceededException): ResponseEntity<ErrorResponse> =
+        respond(HttpStatus.PAYLOAD_TOO_LARGE, "A foto pode ter no máximo 5 MB.")
+
+    @ExceptionHandler(MissingServletRequestPartException::class, MultipartException::class)
+    fun handleMissingFile(ex: Exception): ResponseEntity<ErrorResponse> =
+        respond(HttpStatus.BAD_REQUEST, "Envie uma foto em JPEG ou PNG.")
 
     @ExceptionHandler(NoResourceFoundException::class)
     fun handleNotFound(ex: NoResourceFoundException): ResponseEntity<ErrorResponse> =

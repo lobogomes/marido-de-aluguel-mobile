@@ -27,3 +27,20 @@ export function formatSchedule(date: string, time: string): string {
 export function formatDistance(km: number): string {
   return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
 }
+
+/**
+ * Lê um valor digitado: "180", "180,50", "1.234,50" ou "180.5".
+ * Vazio, negativo ou inválido devolve `null`.
+ */
+export function parsePriceInput(text: string): number | null {
+  let clean = text.replace(/R\$|\s/g, '');
+  if (!clean) return null;
+  if (clean.includes(',')) clean = clean.replace(/\./g, '').replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
+  return Number(clean);
+}
+
+/** Valor para preencher um campo de preço: 180.5 → "180,50". */
+export function priceToInput(value: number | undefined): string {
+  return value == null ? '' : value.toFixed(2).replace('.', ',');
+}

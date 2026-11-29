@@ -7,6 +7,7 @@ const booking = (over: Partial<Booking> = {}): Booking => ({
   id: 'b1',
   provider: { id: 'p1', name: 'Carlos Silva' },
   clientId: 'u1',
+  clientName: 'Ana Cliente',
   service: 'Trocar chuveiro',
   urgency: 'normal',
   status: 'pendente',
@@ -29,19 +30,33 @@ describe('BookingCard', () => {
     expect(screen.getByText('R$ 150,00')).toBeTruthy();
   });
 
-  it('pendente com onCancel mostra "Cancelar" e chama o callback', async () => {
-    const onCancel = jest.fn();
-    await render(<BookingCard booking={booking()} onCancel={onCancel} />);
+  it('mostra as ações recebidas e chama o callback', async () => {
+    const onPress = jest.fn();
+    await render(<BookingCard booking={booking()} actions={[{ label: 'Aceitar', onPress }]} />);
+
+    fireEvent.press(screen.getByText('Aceitar'));
+
+    expect(onPress).toHaveBeenCalled();
+  });
+
+  it('ação desabilitada não dispara', async () => {
+    const onPress = jest.fn();
+    await render(<BookingCard booking={booking()} actions={[{ label: 'Cancelar', onPress, disabled: true }]} />);
 
     fireEvent.press(screen.getByText('Cancelar'));
 
-    expect(onCancel).toHaveBeenCalled();
+    expect(onPress).not.toHaveBeenCalled();
   });
 
-  it('em andamento não pode ser cancelado', async () => {
-    await render(<BookingCard booking={booking({ status: 'em_andamento' })} onCancel={jest.fn()} />);
+  it('cliente vê o prestador; prestador vê o cliente e a descrição', async () => {
+    const b = booking({ description: 'Chuveiro queimou' });
+    const { rerender } = await render(<BookingCard booking={b} />);
+    expect(screen.getByText('Carlos Silva')).toBeTruthy();
+    expect(screen.queryByText('Chuveiro queimou')).toBeNull();
 
-    expect(screen.queryByText('Cancelar')).toBeNull();
+    await rerender(<BookingCard booking={b} perspective="prestador" />);
+    expect(screen.getByText('Ana Cliente')).toBeTruthy();
+    expect(screen.getByText('Chuveiro queimou')).toBeTruthy();
   });
 
   it('pagamento pendente só aparece em concluído não pago', async () => {

@@ -5,6 +5,7 @@ import { BookingServiceProvider } from '../src/services/BookingService';
 import { CategoryServiceProvider } from '../src/services/CategoryService';
 import { LocationServiceProvider } from '../src/services/LocationService';
 import { ProviderServiceProvider } from '../src/services/ProviderService';
+import { ProviderProfileServiceProvider } from '../src/services/ProviderProfileService';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StyleSheet } from 'react-native';
 
@@ -15,6 +16,7 @@ export default function RootLayout() {
         <LocationServiceProvider>
         <CategoryServiceProvider>
         <ProviderServiceProvider>
+        <ProviderProfileServiceProvider>
         <BookingServiceProvider>
           <StatusBar style="light" />
           <Stack screenOptions={{ headerShown: false }}>
@@ -26,6 +28,14 @@ export default function RootLayout() {
               options={{ headerShown: false, presentation: 'card' }}
             />
             <Stack.Screen
+              name="prestador/editar"
+              options={{ headerShown: false, presentation: 'modal' }}
+            />
+            <Stack.Screen
+              name="prestador/servico"
+              options={{ headerShown: false, presentation: 'modal' }}
+            />
+            <Stack.Screen
               name="agendamento/novo"
               options={{ headerShown: false, presentation: 'modal' }}
             />
@@ -35,6 +45,7 @@ export default function RootLayout() {
             />
           </Stack>
         </BookingServiceProvider>
+        </ProviderProfileServiceProvider>
         </ProviderServiceProvider>
         </CategoryServiceProvider>
         </LocationServiceProvider>

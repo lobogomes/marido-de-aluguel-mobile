@@ -37,7 +37,7 @@ export function ProviderCard({ provider, onPress, horizontal = false }: Props) {
               </>
             )}
             <Ionicons name="time-outline" size={12} color={Colors.textSecondary} />
-            <Text style={styles.meta}>{provider.responseTime}</Text>
+            <Text style={styles.meta}>{provider.responseTime || '—'}</Text>
           </View>
         </View>
         <View style={styles.priceBlock}>

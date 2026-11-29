@@ -1,5 +1,5 @@
 import React, { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
-import { Booking, BookingListParams, NewBookingData, Page } from '../types';
+import { Booking, BookingListParams, BookingScope, BookingStatus, NewBookingData, Page } from '../types';
 import { bookingApi } from './api/bookingApi';
 
 type BookingServiceValue = {
@@ -7,10 +7,12 @@ type BookingServiceValue = {
   pendingBooking: Partial<NewBookingData> | null;
   setPendingBooking: (data: Partial<NewBookingData> | null) => void;
   createBooking: (data: NewBookingData) => Promise<Booking>;
-  listMyBookings: (params?: BookingListParams) => Promise<Page<Booking>>;
+  /** Pedidos feitos (`cliente`) ou recebidos (`prestador`). */
+  listBookings: (scope: BookingScope, params?: BookingListParams) => Promise<Page<Booking>>;
   getBooking: (id: string) => Promise<Booking>;
-  cancelBooking: (id: string) => Promise<Booking>;
-  /** Muda a cada criação ou cancelamento; as listas recarregam quando ela muda. */
+  /** Cancelar, aceitar, iniciar ou concluir (com `finalPrice`). */
+  changeStatus: (id: string, status: BookingStatus, finalPrice?: number) => Promise<Booking>;
+  /** Muda a cada criação ou mudança de status; as listas recarregam quando ela muda. */
   revision: number;
 };
 
@@ -26,13 +28,20 @@ export function BookingServiceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const createBooking = useCallback(async (data: NewBookingData) => changed(await bookingApi.create(data)), [changed]);
-  const cancelBooking = useCallback(async (id: string) => changed(await bookingApi.cancel(id)), [changed]);
-  const listMyBookings = useCallback((params?: BookingListParams) => bookingApi.listMine(params), []);
+  const changeStatus = useCallback(
+    async (id: string, status: BookingStatus, finalPrice?: number) =>
+      changed(await bookingApi.changeStatus(id, status, finalPrice)),
+    [changed],
+  );
+  const listBookings = useCallback(
+    (scope: BookingScope, params?: BookingListParams) => bookingApi.list(scope, params),
+    [],
+  );
   const getBooking = useCallback((id: string) => bookingApi.get(id), []);
 
   const value = useMemo(
-    () => ({ pendingBooking, setPendingBooking, createBooking, listMyBookings, getBooking, cancelBooking, revision }),
-    [pendingBooking, createBooking, listMyBookings, getBooking, cancelBooking, revision],
+    () => ({ pendingBooking, setPendingBooking, createBooking, listBookings, getBooking, changeStatus, revision }),
+    [pendingBooking, createBooking, listBookings, getBooking, changeStatus, revision],
   );
 
   return <BookingContext.Provider value={value}>{children}</BookingContext.Provider>;

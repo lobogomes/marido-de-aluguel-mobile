@@ -64,7 +64,7 @@ describe('providerApi.search', () => {
       id: 'p1',
       avatar: undefined,
       bio: '',
-      responseTime: '—',
+      responseTime: '',
       services: ['Tomadas', 'Chuveiro'],
       serviceCategories: ['1'],
       priceRange: { min: 80, max: 150 },

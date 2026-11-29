@@ -6,6 +6,7 @@ export function bookingFromApi(b: ApiBooking): Booking {
     id: b.id,
     provider: { id: b.providerId, name: b.providerName, avatar: b.providerAvatarUrl ?? undefined },
     clientId: b.clientId,
+    clientName: b.clientName,
     service: b.service,
     urgency: URGENCY_FROM_API[b.urgency],
     status: BOOKING_STATUS_FROM_API[b.status],

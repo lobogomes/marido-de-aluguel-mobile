@@ -2,8 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
-import { Booking, BookingStatus, UrgencyLevel } from '../types';
-import { bookingPrice, canCancel, canPay } from '../utils/bookingRules';
+import { Booking, BookingScope, BookingStatus, UrgencyLevel } from '../types';
+import { bookingPrice, canPay } from '../utils/bookingRules';
 import { formatCurrency, formatSchedule } from '../utils/format';
 import { Avatar } from './Avatar';
 
@@ -21,26 +21,35 @@ const URGENCY_LABELS: Record<UrgencyLevel, string> = {
   emergencia: 'Emergência',
 };
 
-type Props = {
-  booking: Booking;
-  onPress?: () => void;
-  /** Sem esta prop o botão "Cancelar" não aparece. */
-  onCancel?: () => void;
-  /** Desabilita o "Cancelar" enquanto o pedido está em andamento. */
-  cancelling?: boolean;
+export type BookingCardAction = {
+  label: string;
+  onPress: () => void;
+  tone?: 'primary' | 'danger';
+  disabled?: boolean;
 };
 
-export function BookingCard({ booking, onPress, onCancel, cancelling = false }: Props) {
+type Props = {
+  booking: Booking;
+  /** `cliente` mostra o prestador; `prestador` mostra quem pediu. */
+  perspective?: BookingScope;
+  onPress?: () => void;
+  /** Botões no rodapé; a tela decide quais valem para o status. */
+  actions?: BookingCardAction[];
+};
+
+export function BookingCard({ booking, perspective = 'cliente', onPress, actions = [] }: Props) {
   const statusColor = Colors.status[booking.status];
   const urgencyColor = Colors.urgency[booking.urgency];
-  const showCancel = onCancel && canCancel(booking);
+  const counterpart = perspective === 'cliente'
+    ? { name: booking.provider.name, avatar: booking.provider.avatar }
+    : { name: booking.clientName, avatar: undefined };
 
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} disabled={!onPress} activeOpacity={0.85}>
       <View style={styles.header}>
-        <Avatar name={booking.provider.name} uri={booking.provider.avatar} size={48} style={styles.avatar} />
+        <Avatar name={counterpart.name} uri={counterpart.avatar} size={48} style={styles.avatar} />
         <View style={styles.headerInfo}>
-          <Text style={styles.providerName}>{booking.provider.name}</Text>
+          <Text style={styles.providerName}>{counterpart.name}</Text>
           <Text style={styles.service}>{booking.service}</Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: `${statusColor}20` }]}>
@@ -71,6 +80,12 @@ export function BookingCard({ booking, onPress, onCancel, cancelling = false }: 
             {URGENCY_LABELS[booking.urgency]}
           </Text>
         </View>
+        {perspective === 'prestador' && booking.description ? (
+          <View style={styles.detailRow}>
+            <Ionicons name="document-text-outline" size={15} color={Colors.textSecondary} />
+            <Text style={styles.detailText} numberOfLines={2}>{booking.description}</Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.footer}>
@@ -90,17 +105,32 @@ export function BookingCard({ booking, onPress, onCancel, cancelling = false }: 
             <Text style={styles.paidText}>Pago</Text>
           </View>
         )}
-        {showCancel && (
-          <TouchableOpacity
-            style={[styles.cancelBtn, cancelling && styles.cancelBtnDisabled]}
-            onPress={onCancel}
-            disabled={cancelling}
-            accessibilityRole="button"
-          >
-            <Text style={styles.cancelText}>{cancelling ? 'Cancelando…' : 'Cancelar'}</Text>
-          </TouchableOpacity>
-        )}
       </View>
+
+      {actions.length > 0 && (
+        <View style={styles.actions}>
+          {actions.map(action => {
+            const danger = action.tone === 'danger';
+            return (
+              <TouchableOpacity
+                key={action.label}
+                style={[
+                  styles.actionBtn,
+                  danger ? styles.actionBtnDanger : styles.actionBtnPrimary,
+                  action.disabled && styles.actionBtnDisabled,
+                ]}
+                onPress={action.onPress}
+                disabled={action.disabled}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.actionText, danger ? styles.actionTextDanger : styles.actionTextPrimary]}>
+                  {action.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
     </TouchableOpacity>
   );
 }
@@ -210,17 +240,22 @@ const styles = StyleSheet.create({
     color: Colors.success,
     fontWeight: '600',
   },
-  cancelBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 12,
+  },
+  actionBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: Colors.danger,
   },
-  cancelBtnDisabled: { opacity: 0.5 },
-  cancelText: {
-    fontSize: 12,
-    color: Colors.danger,
-    fontWeight: '700',
-  },
+  actionBtnPrimary: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  actionBtnDanger: { borderColor: Colors.danger },
+  actionBtnDisabled: { opacity: 0.5 },
+  actionText: { fontSize: 13, fontWeight: '700' },
+  actionTextPrimary: { color: Colors.white },
+  actionTextDanger: { color: Colors.danger },
 });

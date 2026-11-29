@@ -10,7 +10,8 @@ type LocationServiceValue = {
   coords: Coordinates | null;
   /** Cidade da posição atual, quando a geocodificação reversa estiver disponível. */
   city: string | null;
-  refresh: () => Promise<void>;
+  /** Pede a posição de novo e devolve as coordenadas (`null` sem permissão). */
+  refresh: () => Promise<Coordinates | null>;
 };
 
 const LocationContext = createContext<LocationServiceValue | null>(null);
@@ -32,13 +33,13 @@ export function LocationServiceProvider({ children }: { children: ReactNode }) {
   const [coords, setCoords] = useState<Coordinates | null>(null);
   const [city, setCity] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<Coordinates | null> => {
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== 'granted') {
         setCoords(null);
         setStatus('denied');
-        return;
+        return null;
       }
       const position =
         (await Location.getLastKnownPositionAsync()) ??
@@ -47,9 +48,11 @@ export function LocationServiceProvider({ children }: { children: ReactNode }) {
       setCoords(next);
       setStatus('granted');
       setCity(await cityOf(next));
+      return next;
     } catch {
       setCoords(null);
       setStatus('denied');
+      return null;
     }
   }, []);
 

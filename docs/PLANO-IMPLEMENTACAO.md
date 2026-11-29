@@ -29,6 +29,7 @@ Autenticacao e autorizacao via **OAuth2.0** (decisao 2026-11-26): Spring Authori
 - [x] T1.3 Integrar BookingService com API real (CRUD + status)
 - [x] T1.4 Criar CategoryService com chamada API
 - [x] T1.5 Integrar tela Buscar com ProviderService (server-side search)
+- [x] T1.6 Lado do prestador: perfil + servicos (`/providers/me`), tabs proprias, pedidos recebidos com aceitar/recusar/iniciar/concluir
 
 ### Fase 2 — Pagamento e Notificacoes ⬜ PENDENTE
 - [ ] T2.1 Integrar Mercado Pago no backend (PaymentService.kt)

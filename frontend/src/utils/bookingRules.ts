@@ -1,4 +1,4 @@
-import { Booking, BookingStatus } from '../types';
+import { Booking, BookingStatus, ProviderBookingAction } from '../types';
 
 // Espelham a BookingStatusPolicy do backend, que é quem decide de verdade.
 // Aqui servem só para mostrar ou esconder botões.
@@ -19,3 +19,24 @@ export function canPay(booking: Pick<Booking, 'status' | 'paid'>): boolean {
 export function bookingPrice(booking: Pick<Booking, 'finalPrice' | 'estimatedPrice'>): number | undefined {
   return booking.finalPrice ?? booking.estimatedPrice;
 }
+
+const PROVIDER_ACTIONS: Record<BookingStatus, ProviderBookingAction[]> = {
+  pendente: ['aceitar', 'recusar'],
+  confirmado: ['iniciar', 'recusar'],
+  em_andamento: ['concluir'],
+  concluido: [],
+  cancelado: [],
+};
+
+/** O que o prestador pode fazer com um pedido recebido, na ordem dos botões. */
+export function providerActions(booking: Pick<Booking, 'status'>): ProviderBookingAction[] {
+  return PROVIDER_ACTIONS[booking.status];
+}
+
+/** Status que cada ação pede à API. Recusar é cancelar pelo lado do prestador. */
+export const ACTION_TARGET_STATUS = {
+  aceitar: 'confirmado',
+  recusar: 'cancelado',
+  iniciar: 'em_andamento',
+  concluir: 'concluido',
+} as const satisfies Record<ProviderBookingAction, BookingStatus>;

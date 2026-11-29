@@ -17,7 +17,7 @@ class ProviderServiceEntity(
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id", nullable = false)
-    val category: ServiceCategory,
+    var category: ServiceCategory,
 
     @Column(name = "service_name", nullable = false)
     var serviceName: String,

@@ -38,9 +38,33 @@ export type Provider = {
   verified: boolean;
   available: boolean;
   phone?: string;
+  /** Serviços com categoria e preço (`services` traz só os nomes). */
+  offers: ProviderOffer[];
   /** Só vem preenchido nos mocks; na API as avaliações são paginadas à parte. */
   reviews?: Review[];
 };
+
+/** Um serviço oferecido pelo prestador. */
+export type ProviderOffer = {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  name: string;
+  priceMin?: number;
+  priceMax?: number;
+};
+
+/** Formulário de perfil do prestador (`POST`/`PUT /providers/me`). */
+export type ProviderProfileInput = {
+  bio: string;
+  responseTime: string;
+  /** `null` remove a localização (o prestador some da busca por proximidade). */
+  location: Coordinates | null;
+  available: boolean;
+};
+
+/** Formulário de serviço do prestador. */
+export type ProviderOfferInput = Omit<ProviderOffer, 'id' | 'categoryName'>;
 
 export type UrgencyLevel = 'normal' | 'urgente' | 'emergencia';
 
@@ -58,6 +82,7 @@ export type Booking = {
   id: string;
   provider: BookingProvider;
   clientId: string;
+  clientName: string;
   service: string;
   urgency: UrgencyLevel;
   status: BookingStatus;
@@ -73,6 +98,12 @@ export type Booking = {
   /** Há pagamento aprovado. O cliente paga depois do serviço concluído. */
   paid: boolean;
 };
+
+/** De que lado o usuário vê o agendamento: quem pediu ou quem atende. */
+export type BookingScope = 'cliente' | 'prestador';
+
+/** Ações do prestador sobre um pedido recebido. */
+export type ProviderBookingAction = 'aceitar' | 'recusar' | 'iniciar' | 'concluir';
 
 export type BookingListParams = {
   /** Vazio ou ausente lista todos. */
@@ -236,6 +267,23 @@ export type ApiCreateBookingRequest = {
   address?: string;
   description?: string;
   estimatedPrice?: number;
+};
+
+/** Corpo de `POST`/`PUT /providers/me`. */
+export type ApiProviderProfileRequest = {
+  bio: string | null;
+  responseTime: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  available: boolean;
+};
+
+/** Corpo de `POST /providers/me/services` e `PUT /providers/me/services/{id}`. */
+export type ApiProviderServiceRequest = {
+  categoryId: number;
+  serviceName: string;
+  priceMin: number | null;
+  priceMax: number | null;
 };
 
 /** Resposta de `GET /users/me`. */

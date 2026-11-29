@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
 import { useAuthService } from '../../src/services/AuthService';
 import { useBookingStats } from '../../src/services/useBookingStats';
+import { useProviderProfileService } from '../../src/services/ProviderProfileService';
 import { StarRating } from '../../src/components/StarRating';
 
 type MenuItemProps = {
@@ -35,7 +36,11 @@ function MenuItem({ icon, label, onPress, danger, value }: MenuItemProps) {
 
 export default function PerfilScreen() {
   const { user, logout } = useAuthService();
-  const stats = useBookingStats();
+  const isProvider = user?.type === 'prestador';
+  const stats = useBookingStats(isProvider ? 'prestador' : 'cliente');
+  // A nota é do perfil de prestador; cliente não tem avaliação.
+  const { profile } = useProviderProfileService();
+  const rating = isProvider && profile?.reviewCount ? profile.rating : undefined;
 
 
   function handleLogout() {
@@ -67,9 +72,9 @@ export default function PerfilScreen() {
             </Text>
           </View>
 
-          {user?.type === 'prestador' && user.rating && (
+          {rating != null && (
             <View style={{ marginTop: 8 }}>
-              <StarRating rating={user.rating} reviewCount={user.completedJobs} />
+              <StarRating rating={rating} reviewCount={profile?.reviewCount} />
             </View>
           )}
 
@@ -85,7 +90,7 @@ export default function PerfilScreen() {
             </View>
             <View style={styles.statDivider} />
             <View style={styles.stat}>
-              <Text style={styles.statValue}>{user?.rating?.toFixed(1) ?? '—'}</Text>
+              <Text style={styles.statValue}>{rating?.toFixed(1) ?? '—'}</Text>
               <Text style={styles.statLabel}>Avaliação</Text>
             </View>
           </View>

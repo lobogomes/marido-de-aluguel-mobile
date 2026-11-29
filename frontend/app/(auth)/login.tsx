@@ -15,7 +15,7 @@ export default function LoginScreen() {
   async function handleLogin() {
     try {
       await login();
-      router.replace('/(tabs)');
+      router.replace('/'); // o index escolhe a tela inicial conforme o tipo de usuário
     } catch (error) {
       if (error instanceof AuthCancelledError) return;
       Alert.alert('Erro', 'Não foi possível entrar. Verifique sua conexão e tente novamente.');

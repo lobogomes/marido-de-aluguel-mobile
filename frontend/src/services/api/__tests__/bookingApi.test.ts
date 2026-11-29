@@ -76,11 +76,11 @@ describe('bookingApi.create', () => {
   });
 });
 
-describe('bookingApi.listMine', () => {
+describe('bookingApi.list', () => {
   it('junta os status em inglês separados por vírgula', async () => {
     request.mockResolvedValue(page([]));
 
-    await bookingApi.listMine({ statuses: ['pendente', 'confirmado', 'em_andamento'], page: 2 });
+    await bookingApi.list('cliente', { statuses: ['pendente', 'confirmado', 'em_andamento'], page: 2 });
 
     expect(request).toHaveBeenCalledWith('/bookings/client', {
       query: { status: 'PENDING,CONFIRMED,IN_PROGRESS', page: 2, size: 20 },
@@ -90,7 +90,7 @@ describe('bookingApi.listMine', () => {
   it('sem status não manda o filtro', async () => {
     request.mockResolvedValue(page([]));
 
-    await bookingApi.listMine();
+    await bookingApi.list('cliente');
 
     expect(request.mock.calls[0][1]?.query).toEqual({ status: undefined, page: 0, size: 20 });
   });
@@ -98,12 +98,13 @@ describe('bookingApi.listMine', () => {
   it('converte a resposta para o formato do app', async () => {
     request.mockResolvedValue(page([apiBooking]));
 
-    const result = await bookingApi.listMine();
+    const result = await bookingApi.list('cliente');
 
     expect(result.items[0]).toEqual({
       id: 'b1',
       provider: { id: 'p1', name: 'Carlos Silva', avatar: undefined },
       clientId: 'u1',
+      clientName: 'Ana',
       service: 'Trocar chuveiro',
       urgency: 'urgente',
       status: 'em_andamento',
@@ -122,14 +123,24 @@ describe('bookingApi.listMine', () => {
   it('data e horário nulos viram vazio (a combinar)', async () => {
     request.mockResolvedValue(page([{ ...apiBooking, scheduledDate: null, scheduledTime: null }]));
 
-    const [booking] = (await bookingApi.listMine()).items;
+    const [booking] = (await bookingApi.list('cliente')).items;
 
     expect(booking.scheduledDate).toBe('');
     expect(booking.scheduledTime).toBe('');
   });
 });
 
-describe('bookingApi.get / cancel', () => {
+describe('bookingApi.list (prestador)', () => {
+  it('usa a rota de pedidos recebidos', async () => {
+    request.mockResolvedValue(page([]));
+
+    await bookingApi.list('prestador', { statuses: ['pendente'] });
+
+    expect(request).toHaveBeenCalledWith('/bookings/provider', { query: { status: 'PENDING', page: 0, size: 20 } });
+  });
+});
+
+describe('bookingApi.get / changeStatus', () => {
   it('busca o detalhe autenticado', async () => {
     request.mockResolvedValue(apiBooking);
 
@@ -138,12 +149,27 @@ describe('bookingApi.get / cancel', () => {
     expect(request).toHaveBeenCalledWith('/bookings/b1');
   });
 
-  it('cancela via PATCH de status', async () => {
+  it('cancela via PATCH de status sem preço final', async () => {
     request.mockResolvedValue({ ...apiBooking, status: 'CANCELLED' });
 
-    const result = await bookingApi.cancel('b1');
+    const result = await bookingApi.changeStatus('b1', 'cancelado');
 
-    expect(request).toHaveBeenCalledWith('/bookings/b1/status', { method: 'PATCH', body: { status: 'CANCELLED' } });
+    expect(request).toHaveBeenCalledWith('/bookings/b1/status', {
+      method: 'PATCH',
+      body: { status: 'CANCELLED', finalPrice: undefined },
+    });
     expect(result.status).toBe('cancelado');
+  });
+
+  it('concluir envia o preço final', async () => {
+    request.mockResolvedValue({ ...apiBooking, status: 'COMPLETED', finalPrice: 180 });
+
+    const result = await bookingApi.changeStatus('b1', 'concluido', 180);
+
+    expect(request).toHaveBeenCalledWith('/bookings/b1/status', {
+      method: 'PATCH',
+      body: { status: 'COMPLETED', finalPrice: 180 },
+    });
+    expect(result.finalPrice).toBe(180);
   });
 });

@@ -1,13 +1,13 @@
 import React, { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { BookingServiceProvider, useBookingService } from '../BookingService';
-import { useMyBookings } from '../useMyBookings';
+import { useBookings } from '../useBookings';
 import { useBookingStats } from '../useBookingStats';
 import { bookingApi } from '../api/bookingApi';
-import { Booking, NewBookingData, Page } from '../../types';
+import { Booking, BookingListParams, BookingScope, NewBookingData, Page } from '../../types';
 
 jest.mock('../api/bookingApi', () => ({
-  bookingApi: { create: jest.fn(), listMine: jest.fn(), get: jest.fn(), cancel: jest.fn() },
+  bookingApi: { create: jest.fn(), list: jest.fn(), get: jest.fn(), changeStatus: jest.fn() },
 }));
 const api = bookingApi as jest.Mocked<typeof bookingApi>;
 
@@ -15,97 +15,115 @@ const wrapper = ({ children }: { children: ReactNode }) => <BookingServiceProvid
 
 const booking = (id: string, over: Partial<Booking> = {}) => ({ id, status: 'pendente', ...over }) as Booking;
 const page = (items: Booking[], totalItems = items.length): Page<Booking> => ({ items, page: 0, totalItems, hasMore: false });
+const ids = (items: Booking[]) => items.map(b => b.id);
 
 beforeEach(() => {
   jest.clearAllMocks();
-  api.listMine.mockResolvedValue(page([]));
+  api.list.mockResolvedValue(page([]));
 });
 
-describe('useMyBookings', () => {
-  it('busca os status da aba no servidor', async () => {
-    api.listMine.mockResolvedValue(page([booking('a')]));
+describe('useBookings', () => {
+  it('busca os status da aba no servidor, do lado pedido', async () => {
+    api.list.mockResolvedValue(page([booking('a')]));
 
-    const { result } = await renderHook(() => useMyBookings(['pendente', 'confirmado']), { wrapper });
+    const { result } = await renderHook(() => useBookings('cliente', ['pendente', 'confirmado']), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(api.listMine).toHaveBeenCalledWith({ statuses: ['pendente', 'confirmado'], page: 0, size: undefined });
-    expect(result.current.items.map(b => b.id)).toEqual(['a']);
+    expect(api.list).toHaveBeenCalledWith('cliente', { statuses: ['pendente', 'confirmado'], page: 0, size: undefined });
+    expect(ids(result.current.items)).toEqual(['a']);
+  });
+
+  it('prestador lista os pedidos recebidos', async () => {
+    const { result } = await renderHook(() => useBookings('prestador', ['pendente']), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(api.list).toHaveBeenCalledWith('prestador', expect.objectContaining({ statuses: ['pendente'] }));
   });
 
   it('não busca de novo só porque recebeu um array novo com os mesmos status', async () => {
-    const { result, rerender } = await renderHook(() => useMyBookings(['concluido']), { wrapper });
+    const { result, rerender } = await renderHook(() => useBookings('cliente', ['concluido']), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(async () => { await rerender({}); });
 
-    expect(api.listMine).toHaveBeenCalledTimes(1);
+    expect(api.list).toHaveBeenCalledTimes(1);
   });
 
-  it('recarrega a lista depois de cancelar um agendamento', async () => {
-    api.listMine.mockResolvedValueOnce(page([booking('a')])).mockResolvedValueOnce(page([]));
-    api.cancel.mockResolvedValue(booking('a', { status: 'cancelado' }));
+  it('recarrega a lista depois de mudar o status', async () => {
+    api.list.mockResolvedValueOnce(page([booking('a')])).mockResolvedValueOnce(page([]));
+    api.changeStatus.mockResolvedValue(booking('a', { status: 'cancelado' }));
 
     const { result } = await renderHook(
-      () => ({ list: useMyBookings(['pendente']), service: useBookingService() }),
+      () => ({ list: useBookings('cliente', ['pendente']), service: useBookingService() }),
       { wrapper },
     );
     await waitFor(() => expect(result.current.list.items).toHaveLength(1));
 
-    await act(() => result.current.service.cancelBooking('a'));
+    await act(() => result.current.service.changeStatus('a', 'cancelado'));
 
-    expect(api.cancel).toHaveBeenCalledWith('a');
+    expect(api.changeStatus).toHaveBeenCalledWith('a', 'cancelado', undefined);
     await waitFor(() => expect(result.current.list.items).toHaveLength(0));
-    expect(api.listMine).toHaveBeenCalledTimes(2);
+    expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('concluir repassa o preço final', async () => {
+    api.changeStatus.mockResolvedValue(booking('a', { status: 'concluido', finalPrice: 180 }));
+
+    const { result } = await renderHook(() => useBookingService(), { wrapper });
+    await act(() => result.current.changeStatus('a', 'concluido', 180));
+
+    expect(api.changeStatus).toHaveBeenCalledWith('a', 'concluido', 180);
   });
 
   it('recarrega a lista depois de criar um agendamento', async () => {
     api.create.mockResolvedValue(booking('novo'));
-    api.listMine.mockResolvedValueOnce(page([])).mockResolvedValueOnce(page([booking('novo')]));
+    api.list.mockResolvedValueOnce(page([])).mockResolvedValueOnce(page([booking('novo')]));
 
     const { result } = await renderHook(
-      () => ({ list: useMyBookings(['pendente']), service: useBookingService() }),
+      () => ({ list: useBookings('cliente', ['pendente']), service: useBookingService() }),
       { wrapper },
     );
     await waitFor(() => expect(result.current.list.loading).toBe(false));
 
     await act(() => result.current.service.createBooking({ providerId: 'p1' } as NewBookingData));
 
-    await waitFor(() => expect(result.current.list.items.map(b => b.id)).toEqual(['novo']));
+    await waitFor(() => expect(ids(result.current.list.items)).toEqual(['novo']));
   });
 
-  it('falha ao cancelar não recarrega a lista', async () => {
-    api.cancel.mockRejectedValue(new Error('409'));
+  it('falha ao mudar o status não recarrega a lista', async () => {
+    api.changeStatus.mockRejectedValue(new Error('409'));
 
     const { result } = await renderHook(
-      () => ({ list: useMyBookings(['pendente']), service: useBookingService() }),
+      () => ({ list: useBookings('cliente', ['pendente']), service: useBookingService() }),
       { wrapper },
     );
     await waitFor(() => expect(result.current.list.loading).toBe(false));
 
     await act(async () => {
-      await expect(result.current.service.cancelBooking('a')).rejects.toThrow('409');
+      await expect(result.current.service.changeStatus('a', 'cancelado')).rejects.toThrow('409');
     });
 
-    expect(api.listMine).toHaveBeenCalledTimes(1);
+    expect(api.list).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('useBookingStats', () => {
   it('lê os totais da API sem trazer a lista', async () => {
-    api.listMine.mockImplementation(async params => page([], params?.statuses ? 3 : 7));
+    api.list.mockImplementation(async (_scope: BookingScope, params?: BookingListParams) =>
+      page([], params?.statuses ? 3 : 7));
 
-    const { result } = await renderHook(() => useBookingStats(), { wrapper });
+    const { result } = await renderHook(() => useBookingStats('prestador'), { wrapper });
 
     await waitFor(() => expect(result.current).toEqual({ total: 7, completed: 3 }));
-    expect(api.listMine).toHaveBeenCalledWith({ size: 1 });
-    expect(api.listMine).toHaveBeenCalledWith({ statuses: ['concluido'], size: 1 });
+    expect(api.list).toHaveBeenCalledWith('prestador', { size: 1 });
+    expect(api.list).toHaveBeenCalledWith('prestador', { statuses: ['concluido'], size: 1 });
   });
 
   it('fica nulo se a API falhar', async () => {
-    api.listMine.mockRejectedValue(new Error('offline'));
+    api.list.mockRejectedValue(new Error('offline'));
 
-    const { result } = await renderHook(() => useBookingStats(), { wrapper });
+    const { result } = await renderHook(() => useBookingStats('cliente'), { wrapper });
 
-    await waitFor(() => expect(api.listMine).toHaveBeenCalled());
+    await waitFor(() => expect(api.list).toHaveBeenCalled());
     expect(result.current).toBeNull();
   });
 });

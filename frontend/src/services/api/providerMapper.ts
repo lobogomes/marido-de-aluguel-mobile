@@ -1,12 +1,32 @@
-import { ApiProvider, ApiReview, Coordinates, Provider, Review } from '../../types';
+import {
+  ApiProvider,
+  ApiProviderProfileRequest,
+  ApiProviderService,
+  ApiProviderServiceRequest,
+  ApiReview,
+  Coordinates,
+  Provider,
+  ProviderOffer,
+  ProviderOfferInput,
+  ProviderProfileInput,
+  Review,
+} from '../../types';
 import { distanceKm } from '../../utils/geo';
 
-function priceRangeOf(services: ApiProvider['services']): Provider['priceRange'] {
-  const mins = services.map(s => s.priceMin).filter((p): p is number => p != null);
-  const maxs = services.map(s => s.priceMax ?? s.priceMin).filter((p): p is number => p != null);
+type OfferSummary = Pick<Provider, 'offers' | 'services' | 'serviceCategories' | 'priceRange'>;
+
+/** Campos do prestador derivados da lista de serviços; usado também ao editar os serviços. */
+export function summarizeOffers(offers: ProviderOffer[]): OfferSummary {
+  const mins = offers.map(o => o.priceMin).filter((p): p is number => p != null);
+  const maxs = offers.map(o => o.priceMax ?? o.priceMin).filter((p): p is number => p != null);
   return {
-    min: mins.length ? Math.min(...mins) : 0,
-    max: maxs.length ? Math.max(...maxs) : 0,
+    offers,
+    services: offers.map(o => o.name),
+    serviceCategories: [...new Set(offers.map(o => o.categoryId))],
+    priceRange: {
+      min: mins.length ? Math.min(...mins) : 0,
+      max: maxs.length ? Math.max(...maxs) : 0,
+    },
   };
 }
 
@@ -20,16 +40,14 @@ export function providerFromApi(p: ApiProvider, userCoords?: Coordinates | null)
     avatar: p.avatarUrl ?? undefined,
     rating: p.rating,
     reviewCount: p.reviewCount,
-    services: p.services.map(s => s.serviceName),
-    serviceCategories: [...new Set(p.services.map(s => String(s.categoryId)))],
     location,
     distance: location && userCoords ? distanceKm(userCoords, location) : undefined,
     bio: p.bio ?? '',
-    priceRange: priceRangeOf(p.services),
-    responseTime: p.responseTime ?? '—',
+    responseTime: p.responseTime ?? '',
     completedJobs: p.completedJobs,
     verified: p.verified,
     available: p.available,
+    ...summarizeOffers(p.services.map(offerFromApi)),
   };
 }
 
@@ -40,5 +58,36 @@ export function reviewFromApi(r: ApiReview): Review {
     rating: r.rating,
     comment: r.comment ?? '',
     date: r.createdAt.slice(0, 10),
+  };
+}
+
+export function offerFromApi(s: ApiProviderService): ProviderOffer {
+  return {
+    id: String(s.id),
+    categoryId: String(s.categoryId),
+    categoryName: s.categoryName,
+    name: s.serviceName,
+    priceMin: s.priceMin ?? undefined,
+    priceMax: s.priceMax ?? undefined,
+  };
+}
+
+export function offerToApi(o: ProviderOfferInput): ApiProviderServiceRequest {
+  return {
+    categoryId: Number(o.categoryId),
+    serviceName: o.name.trim(),
+    priceMin: o.priceMin ?? null,
+    priceMax: o.priceMax ?? null,
+  };
+}
+
+/** Textos vazios viram `null` para a API limpar o campo. */
+export function profileToApi(p: ProviderProfileInput): ApiProviderProfileRequest {
+  return {
+    bio: p.bio.trim() || null,
+    responseTime: p.responseTime.trim() || null,
+    latitude: p.location?.lat ?? null,
+    longitude: p.location?.lng ?? null,
+    available: p.available,
   };
 }

@@ -98,9 +98,11 @@ docker-compose up -d                 # PostgreSQL + Redis
 ## Estado Atual
 
 ### Frontend (integrado à API)
-- Auth (OAuth2 + PKCE), busca de prestadores/categorias e agendamentos do cliente usam a API real (`src/services/api/`)
-- Listas paginadas usam `usePaginatedList` (base de `useProviderSearch` e `useMyBookings`)
-- Ainda falta: pagamento real (tela `pagamento/[id]` só carrega o agendamento), lado do prestador, reviews, notificações, telas de perfil
+- Auth (OAuth2 + PKCE), busca de prestadores/categorias, agendamentos do cliente e lado do prestador usam a API real (`src/services/api/`)
+- Tabs por tipo de usuário: cliente (Início, Buscar, Agendamentos, Perfil), prestador (Pedidos, Serviços, Perfil) — `href: null` esconde as do outro tipo
+- Listas paginadas usam `usePaginatedList` (base de `useProviderSearch` e `useBookings`); telas de lista usam `StatusTabs` + `BookingList`
+- Regras de status no app ficam em `src/utils/bookingRules.ts` (espelham a `BookingStatusPolicy` do backend)
+- Ainda falta: pagamento real (tela `pagamento/[id]` só carrega o agendamento), reviews, notificações, telas de perfil
 
 ### Backend (quase completo)
 - Auth, User, Category, Provider, Booking, Review: 100%
@@ -108,8 +110,8 @@ docker-compose up -d                 # PostgreSQL + Redis
 - Notification: 20% (falta FCM + Spring Mail — ver TODOs em `NotificationService.kt`)
 
 ### Pendências prioritárias
-1. Lado do prestador (perfil, serviços, pedidos recebidos) — `docs/REQUISITOS.md` 3.4
-2. Integrar Mercado Pago e FCM no backend
+1. Pagamento com Mercado Pago (Pix + Checkout Pro, split) — `docs/REQUISITOS.md` 3.5
+2. Integrar FCM e e-mail no backend (notificações, 3.7)
 3. Implementar telas de perfil (editar, notificações, configurações, ajuda)
 4. Adicionar testes unitários e E2E
 5. Configurar CI/CD (GitHub Actions)

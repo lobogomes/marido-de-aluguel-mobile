@@ -74,6 +74,9 @@ class ProviderService(
         return provider.toSummaryResponse()
     }
 
+    /** Mesmo formato da vitrine pública; usado também pelo perfil do próprio prestador. */
+    fun summaryOf(provider: Provider): ProviderSummaryResponse = provider.toSummaryResponse()
+
     private fun Provider.toSummaryResponse(): ProviderSummaryResponse {
         val services = providerServiceEntityRepository.findByProviderId(id)
         val avgRating = reviewRepository.findAverageRatingByProviderId(id) ?: 0.0
@@ -92,16 +95,16 @@ class ProviderService(
             reviewCount = reviewCount,
             latitude = latitude,
             longitude = longitude,
-            services = services.map { svc ->
-                ProviderServiceResponse(
-                    id = svc.id,
-                    categoryId = svc.category.id,
-                    categoryName = svc.category.name,
-                    serviceName = svc.serviceName,
-                    priceMin = svc.priceMin?.toDouble(),
-                    priceMax = svc.priceMax?.toDouble()
-                )
-            }
+            services = services.map { it.toResponse() }
         )
     }
 }
+
+fun ProviderServiceEntity.toResponse() = ProviderServiceResponse(
+    id = id,
+    categoryId = category.id,
+    categoryName = category.name,
+    serviceName = serviceName,
+    priceMin = priceMin?.toDouble(),
+    priceMax = priceMax?.toDouble()
+)

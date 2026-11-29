@@ -381,16 +381,18 @@ _Implementado em `feat/oauth2` com testes unitários. O aceite ponta a ponta (ap
 
 _Implementado em `feat/client-bookings` com testes unitários. Depois de criar, o app volta para "Ativos" (o pagamento só vem depois do serviço concluído). O aceite ponta a ponta ainda precisa ser feito à mão._
 
-### 3.4 Lado do prestador — não existe
+### 3.4 Lado do prestador
 
-- [ ] BACK — `POST /providers/me` para criar o perfil (bio, localização, disponibilidade). Hoje o cadastro com `type=PROVIDER` não cria o registro em `providers`
-- [ ] BACK — `PUT /providers/me` e CRUD de serviços e preços (`/providers/me/services`)
-- [ ] FRONT — após cadastro como prestador, tela de completar perfil e cadastrar serviços
-- [ ] FRONT — navegação própria do prestador (tabs diferentes conforme `userType`)
-- [ ] FRONT — lista de pedidos recebidos: `GET /bookings/provider`
-- [ ] FRONT — ações: aceitar (`CONFIRMED`), iniciar (`IN_PROGRESS`), concluir (`COMPLETED` + `finalPrice`), recusar (`CANCELLED`)
+- [x] BACK — `POST /providers/me` para criar o perfil (bio, tempo de resposta, localização, disponibilidade); `GET /providers/me` (`404` sem perfil). O cadastro continua sem criar o registro: o app pede para completar o perfil
+- [x] BACK — `PUT /providers/me` e CRUD de serviços e preços (`POST`/`PUT`/`DELETE /providers/me/services`); serviço de outro prestador responde `404`; `/providers/me/**` exige token mesmo no `GET`
+- [x] FRONT — após cadastro como prestador, tela de completar perfil e cadastrar serviços (`ProviderProfileService`, `prestador/editar`, `prestador/servico`)
+- [x] FRONT — navegação própria do prestador (tabs Pedidos / Serviços / Perfil; cliente mantém Início / Buscar / Agendamentos / Perfil)
+- [x] FRONT — lista de pedidos recebidos: `GET /bookings/provider` (abas Novos / Agenda / Finalizados)
+- [x] FRONT — ações: aceitar (`CONFIRMED`), iniciar (`IN_PROGRESS`), concluir (`COMPLETED` + `finalPrice`, informado num modal), recusar (`CANCELLED`, com confirmação)
 
 **Aceite:** um prestador cadastrado aparece na busca do cliente e consegue levar um pedido até "concluído".
+
+_Implementado em `feat/provider-side` com testes unitários. O aceite ponta a ponta ainda precisa ser feito à mão (dois aparelhos ou duas contas: cliente agenda, prestador aceita, inicia e conclui)._
 
 ### 3.5 Pagamento — `pagamento/[id]`
 

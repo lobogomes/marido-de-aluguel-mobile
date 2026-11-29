@@ -495,23 +495,33 @@ Fluxo: serviço concluído → cliente paga → cliente avalia (uma vez por agen
 
 _Implementado em `feat/notifications` com testes unitários. Nada foi enviado de verdade: faltam o projeto EAS/Firebase e o SMTP._
 
-### 3.8 Perfil — 8 itens do menu sem ação
+### 3.8 Perfil e conta
 
-| Item | Precisa |
+| Item | Como ficou |
 |---|---|
-| Editar perfil | FRONT — tela usando `GET`/`PUT /users/me` (API pronta) |
-| Notificações | FRONT — preferências; BACK — onde salvar |
-| Formas de pagamento | Avaliar se é necessário (Mercado Pago guarda os cartões) |
-| Endereços salvos | BACK — CRUD `/users/me/addresses`; FRONT — tela |
-| Central de ajuda | FRONT — tela estática / link WhatsApp |
-| Avaliar o app | FRONT — `expo-store-review` |
-| Privacidade / Termos | FRONT — telas estáticas ou WebView |
+| Editar perfil | `conta/editar`: foto, nome e telefone (máscara). E-mail é o login e não muda. `PUT /users/me` valida nome e telefone e **não aceita mais `avatarUrl`** (a foto só muda pelo upload) |
+| Notificações | `conta/notificacoes`: push e e-mail liga/desliga (`PUT /users/me/preferences`); o `NotificationService` respeita |
+| Formas de pagamento | **Removido**: o Mercado Pago guarda os cartões no Checkout Pro |
+| Endereços salvos | `conta/enderecos` e `conta/endereco`: até 10, um padrão (`/users/me/addresses`). O padrão já vem preenchido no novo agendamento, com atalhos para os outros |
+| Senha e conta | `conta/seguranca`: trocar senha (exige a atual) e **excluir conta** (exige a senha) |
+| Central de ajuda | `conta/ajuda`: perguntas frequentes + e-mail/WhatsApp do suporte (`EXPO_PUBLIC_SUPPORT_*`) |
+| Avaliar o app | `expo-store-review`; antes de publicar, avisa que ainda não está disponível |
+| Privacidade / Termos | Abrem `EXPO_PUBLIC_PRIVACY_URL` / `EXPO_PUBLIC_TERMS_URL`; sem URL, "em breve" (o texto é a T6.3) |
+
+**Excluir conta (LGPD e exigência da App Store/Google Play):** anonimiza nome, e-mail, telefone, foto e endereços e mantém o histórico de agendamentos e pagamentos, que também é da outra parte. É bloqueada com agendamento em aberto ou serviço concluído sem pagar (`AccountDeletionCheck`). Na mesma transação: apaga os aparelhos do push, a conta do Mercado Pago do prestador e todas as sessões OAuth; o perfil de prestador sai da busca (`AccountDeletedEvent`).
+
+- [ ] BACK — trocar a senha ainda não derruba as outras sessões abertas (o refresh token dura até 7 dias)
 
 ### 3.9 Upload de foto
 
-- [ ] BACK/FRONT — foto de perfil (usuário e prestador) via Firebase Storage; salvar a URL em `avatarUrl`
+- [x] BACK/FRONT — `POST /users/me/avatar` (multipart, até 5 MB) e `DELETE /users/me/avatar`. O app recorta em quadrado e reduz para 512 px (`expo-image-picker` + `expo-image-manipulator`)
+- [x] BACK — o servidor só aceita JPEG/PNG de verdade (pelo conteúdo), confere as dimensões antes de abrir (contra "bomba" de descompressão) e **regrava em JPEG de 512 px**: remove EXIF, inclusive a localização em que a foto foi tirada
+- [x] BACK — `AvatarStorage`: em disco no dev (`/api/public/avatars/...`) e **Firebase Storage** em produção (token de download por foto; o bucket não precisa ser público)
+- A mesma foto aparece para o cliente e no perfil de prestador (o prestador usa a foto do usuário)
 
----
+Configurar o Firebase Storage em produção: `STORAGE_PROVIDER=firebase`, `FIREBASE_STORAGE_BUCKET` (ex.: `projeto.appspot.com`) e `FIREBASE_CREDENTIALS_JSON` (conteúdo do JSON da conta de serviço, com permissão de Storage). `APP_PUBLIC_BASE_URL` só vale para o modo em disco.
+
+_Implementado em `feat/profile` com testes unitários. O Firebase Storage não foi testado de verdade (faltam as credenciais)._
 
 ### 3.10 Mensagens de erro em português
 

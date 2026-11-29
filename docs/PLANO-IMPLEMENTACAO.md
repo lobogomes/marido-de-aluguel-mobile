@@ -38,10 +38,10 @@ Autenticacao e autorizacao via **OAuth2.0** (decisao 2026-11-26): Spring Authori
 - [x] T2.4 Integrar Spring Mail com templates Thymeleaf — falta SMTP para testar
 
 ### Fase 3 — Funcionalidades Complementares ⬜ PENDENTE
-- [ ] T3.1 Tela de Editar Perfil (upload avatar via expo-image-picker + Firebase Storage)
-- [ ] T3.2 Tela de Notificacoes (listar, marcar como lida)
-- [ ] T3.3 Tela de Configuracoes (preferencias, alterar senha, excluir conta)
-- [ ] T3.4 Tela de Ajuda e Suporte (FAQ, contato)
+- [x] T3.1 Tela de Editar Perfil (upload avatar via expo-image-picker + Firebase Storage) — Storage sem credenciais
+- [x] T3.2 Tela de Notificacoes: preferencias (push/e-mail). Lista de notificacoes no app ficou de fora (os avisos chegam por push)
+- [x] T3.3 Tela de Configuracoes (preferencias, alterar senha, excluir conta, enderecos salvos)
+- [x] T3.4 Tela de Ajuda e Suporte (FAQ, contato)
 - [x] T3.5 Sistema de Reviews no frontend (avaliar depois de pagar)
 - [ ] T3.6 Refinar estilos para web e mobile (responsividade, layout adaptativo, Platform-specific styles)
 

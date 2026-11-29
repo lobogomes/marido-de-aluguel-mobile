@@ -104,3 +104,20 @@ describe('fallbackMessage', () => {
     expect(fallbackMessage(418)).toBe('Não foi possível concluir a operação. Tente novamente.');
   });
 });
+
+describe('apiRequest com FormData', () => {
+  it('não força JSON: o fetch monta o multipart', async () => {
+    const { apiRequest: real } = jest.requireActual('../apiClient');
+    const fetchMock = jest.fn().mockResolvedValue({ status: 204, ok: true, json: async () => null });
+    const original = globalThis.fetch;
+    globalThis.fetch = fetchMock as never;
+    const form = new FormData();
+
+    await real('/users/me/avatar', { method: 'POST', body: form, auth: false });
+
+    const init = fetchMock.mock.calls[0][1];
+    expect(init.body).toBe(form);
+    expect(init.headers['Content-Type']).toBeUndefined();
+    globalThis.fetch = original;
+  });
+});

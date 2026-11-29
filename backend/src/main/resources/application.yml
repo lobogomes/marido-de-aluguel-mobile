@@ -19,6 +19,12 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
     open-in-view: false
 
+  servlet:
+    multipart:
+      # Foto de perfil: até 5 MB (o servidor reduz para 512 px)
+      max-file-size: 5MB
+      max-request-size: 6MB
+
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -79,6 +85,15 @@ app:
     email:
       enabled: ${MAIL_ENABLED:false}
       from: ${MAIL_FROM:Marido de Aluguel <nao-responda@maridodealuguel.com.br>}
+
+  # Fotos de perfil. Dev: disco local (./uploads, servido pelo backend).
+  # Produção: STORAGE_PROVIDER=firebase + FIREBASE_STORAGE_BUCKET + FIREBASE_CREDENTIALS_JSON.
+  storage:
+    provider: ${STORAGE_PROVIDER:local}
+    public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:8080}
+    local-dir: ${STORAGE_LOCAL_DIR:./uploads/avatars}
+    firebase-bucket: ${FIREBASE_STORAGE_BUCKET:}
+    firebase-credentials-json: ${FIREBASE_CREDENTIALS_JSON:}
 
 springdoc:
   api-docs:

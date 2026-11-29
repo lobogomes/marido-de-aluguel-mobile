@@ -11,6 +11,9 @@ import { usePushService } from '../../src/services/PushService';
 import { useBookingStats } from '../../src/services/useBookingStats';
 import { useProviderProfileService } from '../../src/services/ProviderProfileService';
 import { StarRating } from '../../src/components/StarRating';
+import { Avatar } from '../../src/components/Avatar';
+import { LINKS } from '../../src/constants/links';
+import { openLegal, rateApp } from '../../src/utils/externalLinks';
 
 type MenuItemProps = {
   icon: string;
@@ -62,12 +65,12 @@ export default function PerfilScreen() {
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.profileHeader}>
           <View style={styles.avatarBox}>
-            <View style={styles.avatarPlaceholder}>
-              <Text style={styles.avatarInitials}>
-                {user?.name?.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}
-              </Text>
-            </View>
-            <TouchableOpacity style={styles.editAvatarBtn}>
+            <Avatar name={user?.name ?? ''} uri={user?.avatar} size={90} />
+            <TouchableOpacity
+              style={styles.editAvatarBtn}
+              onPress={() => router.push('/conta/editar')}
+              accessibilityLabel="Trocar foto de perfil"
+            >
               <Ionicons name="camera" size={16} color={Colors.white} />
             </TouchableOpacity>
           </View>
@@ -122,18 +125,20 @@ export default function PerfilScreen() {
 
         <View style={styles.card}>
           <Text style={styles.menuSection}>Conta</Text>
-          <MenuItem icon="person-outline" label="Editar perfil" onPress={() => {}} />
-          <MenuItem icon="notifications-outline" label="Notificações" onPress={() => {}} />
-          <MenuItem icon="card-outline" label="Formas de pagamento" onPress={() => {}} />
-          <MenuItem icon="location-outline" label="Endereços salvos" onPress={() => {}} />
+          <MenuItem icon="person-outline" label="Editar perfil" onPress={() => router.push('/conta/editar')} />
+          <MenuItem icon="notifications-outline" label="Notificações" onPress={() => router.push('/conta/notificacoes')} />
+          {!isProvider && (
+            <MenuItem icon="location-outline" label="Endereços salvos" onPress={() => router.push('/conta/enderecos')} />
+          )}
+          <MenuItem icon="lock-closed-outline" label="Senha e conta" onPress={() => router.push('/conta/seguranca')} />
         </View>
 
         <View style={styles.card}>
           <Text style={styles.menuSection}>Suporte</Text>
-          <MenuItem icon="help-circle-outline" label="Central de ajuda" onPress={() => {}} />
-          <MenuItem icon="star-outline" label="Avaliar o app" onPress={() => {}} />
-          <MenuItem icon="shield-outline" label="Política de privacidade" onPress={() => {}} />
-          <MenuItem icon="document-text-outline" label="Termos de uso" onPress={() => {}} />
+          <MenuItem icon="help-circle-outline" label="Central de ajuda" onPress={() => router.push('/conta/ajuda')} />
+          <MenuItem icon="star-outline" label="Avaliar o app" onPress={rateApp} />
+          <MenuItem icon="shield-outline" label="Política de privacidade" onPress={() => openLegal(LINKS.privacyPolicy)} />
+          <MenuItem icon="document-text-outline" label="Termos de uso" onPress={() => openLegal(LINKS.termsOfUse)} />
         </View>
 
         <View style={[styles.card, { marginBottom: 32 }]}>

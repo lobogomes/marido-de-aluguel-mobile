@@ -21,6 +21,8 @@ export function userFromProfile(profile: ApiUserProfile): User {
     phone: profile.phone,
     type: USER_TYPE_FROM_API[profile.type],
     avatar: profile.avatarUrl ?? undefined,
+    notifyPush: profile.notifyPush,
+    notifyEmail: profile.notifyEmail,
   };
 }
 

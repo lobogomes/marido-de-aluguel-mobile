@@ -36,8 +36,10 @@ function buildQuery(query: RequestOptions['query']): string {
 async function execute(path: string, options: RequestOptions): Promise<Response> {
   const { method = 'GET', body, query, auth = true } = options;
 
+  // FormData (upload de foto) vai como está: o fetch monta o multipart e o boundary.
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (auth) {
     const tokens = await tokenStorage.get();
     if (tokens) headers.Authorization = `Bearer ${tokens.accessToken}`;
@@ -47,7 +49,7 @@ async function execute(path: string, options: RequestOptions): Promise<Response>
     return await fetch(`${apiConfig.apiUrl}${path}${buildQuery(query)}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, 'Sem conexão com o servidor.');

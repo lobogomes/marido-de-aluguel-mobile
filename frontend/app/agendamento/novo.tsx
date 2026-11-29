@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   SafeAreaView, TextInput, Alert, ActivityIndicator,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/constants/colors';
 import { useBookingService } from '../../src/services/BookingService';
@@ -12,6 +12,9 @@ import { UrgencyLevel } from '../../src/types';
 import { useProviderService } from '../../src/services/ProviderService';
 import { errorMessage } from '../../src/services/errorMessage';
 import { toLocalIsoDate } from '../../src/utils/format';
+import { useAddresses } from '../../src/services/useAddresses';
+import { formatAddress } from '../../src/services/api/accountApi';
+import { SavedAddressChips } from '../../src/components/SavedAddressChips';
 
 const TIME_SLOTS = ['08:00', '09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
 
@@ -42,6 +45,14 @@ export default function NovoAgendamentoScreen() {
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [selectedTime, setSelectedTime] = useState<string>('');
   const [address, setAddress] = useState('');
+  const { addresses, reload: reloadAddresses } = useAddresses();
+  // Voltou de "Salvar endereço": a lista pode ter um endereço novo.
+  useFocusEffect(React.useCallback(() => { reloadAddresses(); }, [reloadAddresses]));
+  // Já começa com o endereço padrão (dá para trocar ou digitar outro).
+  const defaultAddress = addresses.find(a => a.isDefault);
+  useEffect(() => {
+    if (defaultAddress) setAddress(current => current || formatAddress(defaultAddress));
+  }, [defaultAddress]);
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -188,6 +199,7 @@ export default function NovoAgendamentoScreen() {
         {/* Address */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Endereço de atendimento</Text>
+          <SavedAddressChips addresses={addresses} selected={address} onSelect={setAddress} />
           <View style={styles.inputWrapper}>
             <Ionicons name="location-outline" size={20} color={Colors.textSecondary} />
             <TextInput

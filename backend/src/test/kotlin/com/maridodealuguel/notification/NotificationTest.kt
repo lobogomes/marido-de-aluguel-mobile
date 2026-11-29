@@ -171,6 +171,20 @@ class NotificationServiceTest {
     }
 
     @Test
+    fun `respeita as preferencias de push e e-mail`() {
+        every { devices.tokensOf(user.id) } returns listOf("A")
+        user.notifyPush = false
+        user.notifyEmail = false
+
+        service.notify(user, message)
+
+        verify(exactly = 0) { push.send(any(), any()) }
+        verify(exactly = 0) { email.send(any(), any(), any()) }
+        user.notifyPush = true
+        user.notifyEmail = true
+    }
+
+    @Test
     fun `sem aparelho registrado nao chama o Expo`() {
         every { devices.tokensOf(user.id) } returns emptyList()
 

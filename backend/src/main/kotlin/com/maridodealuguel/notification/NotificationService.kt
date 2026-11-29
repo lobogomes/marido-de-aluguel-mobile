@@ -18,9 +18,11 @@ class NotificationService(
 
     private val logger = LoggerFactory.getLogger(NotificationService::class.java)
 
+    /** Respeita as preferências da pessoa (`notifyPush` / `notifyEmail`). */
     fun notify(user: User, notification: Notification) {
-        sendPush(user, notification.push)
-        notification.email?.let { sendEmail(user, it) }
+        if (user.deletedAt != null) return
+        if (user.notifyPush) sendPush(user, notification.push)
+        if (user.notifyEmail) notification.email?.let { sendEmail(user, it) }
     }
 
     private fun sendPush(user: User, message: PushMessage) {

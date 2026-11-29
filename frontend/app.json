@@ -40,6 +40,13 @@
       "expo-secure-store",
       "expo-web-browser",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Precisamos acessar suas fotos para você escolher a foto de perfil.",
+          "cameraPermission": "Precisamos da câmera para você tirar a foto de perfil."
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#FF6B35",

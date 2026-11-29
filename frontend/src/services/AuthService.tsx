@@ -12,6 +12,8 @@ type AuthServiceType = {
   /** Cria a conta e segue para o login OAuth2. Lança `ApiError` com `fieldErrors` se inválido. */
   register: (data: RegisterData) => Promise<void>;
   logout: () => void;
+  /** Atualiza o usuário em memória depois de editar a conta (a API devolve o perfil novo). */
+  replaceUser: (user: User) => void;
 };
 
 const AuthContext = createContext<AuthServiceType | null>(null);
@@ -57,7 +59,7 @@ export function AuthServiceProvider({ children }: { children: React.ReactNode })
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, login, register, logout, replaceUser: setUser }}>
       {children}
     </AuthContext.Provider>
   );

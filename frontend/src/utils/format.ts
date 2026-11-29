@@ -44,3 +44,18 @@ export function parsePriceInput(text: string): number | null {
 export function priceToInput(value: number | undefined): string {
   return value == null ? '' : value.toFixed(2).replace('.', ',');
 }
+
+/** Máscara de telefone enquanto digita: "(11) 91234-5678" ou "(11) 1234-5678". */
+export function maskPhone(text: string): string {
+  const d = text.replace(/\D/g, '').slice(0, 11);
+  if (d.length <= 2) return d.length ? `(${d}` : '';
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
+/** Máscara de CEP: "01310-100". */
+export function maskZip(text: string): string {
+  const d = text.replace(/\D/g, '').slice(0, 8);
+  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+}

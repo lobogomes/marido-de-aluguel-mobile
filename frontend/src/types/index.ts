@@ -125,6 +125,9 @@ export type User = {
   phone: string;
   avatar?: string;
   type: UserType;
+  /** Preferências de notificação (padrão: ligadas). */
+  notifyPush?: boolean;
+  notifyEmail?: boolean;
   address?: string;
   city?: string;
   rating?: number;
@@ -348,6 +351,8 @@ export type ApiUserProfile = {
   phone: string;
   type: ApiUserType;
   avatarUrl: string | null;
+  notifyPush: boolean;
+  notifyEmail: boolean;
   createdAt: string;
 };
 
@@ -363,4 +368,33 @@ export type ApiRegisterResponse = {
 export type TokenSet = {
   accessToken: string;
   refreshToken: string | null;
+};
+
+/** Endereço salvo do usuário (para não digitar a cada agendamento). */
+export type SavedAddress = {
+  id: string;
+  label: string;
+  street: string;
+  complement?: string;
+  district?: string;
+  city: string;
+  /** Sigla, ex.: "SP". */
+  state: string;
+  zipCode?: string;
+  isDefault: boolean;
+};
+
+export type SavedAddressInput = Omit<SavedAddress, 'id'>;
+
+/** Resposta de `/users/me/addresses`. */
+export type ApiAddress = {
+  id: string;
+  label: string;
+  street: string;
+  complement: string | null;
+  district: string | null;
+  city: string;
+  state: string;
+  zipCode: string | null;
+  isDefault: boolean;
 };

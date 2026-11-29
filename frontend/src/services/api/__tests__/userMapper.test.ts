@@ -14,6 +14,8 @@ describe('userMapper', () => {
       phone: '11999999999',
       type: 'PROVIDER',
       avatarUrl: null,
+      notifyPush: true,
+      notifyEmail: false,
       createdAt: '2026-11-26T10:00:00',
     });
 
@@ -24,6 +26,8 @@ describe('userMapper', () => {
       phone: '11999999999',
       type: 'prestador',
       avatar: undefined,
+      notifyPush: true,
+      notifyEmail: false,
     });
   });
 

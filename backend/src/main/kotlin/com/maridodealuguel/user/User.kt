@@ -21,7 +21,8 @@ class User(
     var name: String,
 
     @Column(nullable = false, unique = true)
-    val email: String,
+    /** `var` só para anonimizar ao excluir a conta. */
+    var email: String,
 
     @Column(nullable = false, length = 20)
     var phone: String,
@@ -36,6 +37,16 @@ class User(
 
     @Column(name = "avatar_url", length = 500)
     var avatarUrl: String? = null,
+
+    @Column(name = "notify_push", nullable = false)
+    var notifyPush: Boolean = true,
+
+    @Column(name = "notify_email", nullable = false)
+    var notifyEmail: Boolean = true,
+
+    /** Preenchido quando a conta foi excluída (dados pessoais já anonimizados). */
+    @Column(name = "deleted_at")
+    var deletedAt: LocalDateTime? = null,
 
     @Column(name = "created_at", nullable = false, updatable = false)
     val createdAt: LocalDateTime = LocalDateTime.now()

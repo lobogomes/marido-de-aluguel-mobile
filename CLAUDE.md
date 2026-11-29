@@ -110,16 +110,18 @@ docker-compose up -d                 # PostgreSQL + Redis
 - Pagamento: Pix (QR + copia e cola) e cartão (Checkout Pro) via `PaymentService` + `usePayment` (polling); prestador conecta a conta MP em Serviços
 - Avaliações: depois do pagamento (`ReviewService` + `ReviewModal`; "Avaliar" no card e na confirmação do pagamento)
 - Notificações: `PushService` (expo-notifications; registra o aparelho ao entrar, abre a tela certa ao tocar)
-- Ainda falta: telas de perfil (3.8) e upload de foto (3.9)
+- Conta: telas em `app/conta/` (editar com foto, notificações, endereços, senha e exclusão, ajuda) via `AccountService`; formulários usam `ModalHeader`, `TextField` e `PrimaryButton`
+- Ainda falta: refinar estilos web/mobile (T3.6)
 
 ### Backend (quase completo)
 - Auth, User, Category, Provider, Booking, Review: 100%
 - Payment: Mercado Pago com split (OAuth do prestador em `SellerAccountService`, tokens cifrados com `TokenCipher`, comissão via `application_fee`/`marketplace_fee`). Pronto, mas **nunca testado com credenciais reais** — ver "Configurar quando as credenciais chegarem" em `docs/REQUISITOS.md` 3.5
 - Notification: push (Expo Push Service) + e-mail (Spring Mail + Thymeleaf) disparados por eventos de domínio depois do commit (`NotificationListener`). Pronto, mas **sem credenciais** (EAS/Firebase, SMTP) — ver `docs/REQUISITOS.md` 3.7
+- User: perfil, preferências, endereços, troca de senha, exclusão de conta (anonimiza; `AccountDeletionCheck` bloqueia com pendência, `AccountDeletedEvent` limpa os outros módulos) e foto (`ImageSanitizer` regrava em JPEG 512 px; `AvatarStorage` em disco no dev, Firebase Storage em produção)
 
 ### Pendências prioritárias
 1. Testar com credenciais reais: Mercado Pago sandbox (3.5), EAS/Firebase e SMTP (3.7)
-2. Telas de perfil e upload de foto (3.8, 3.9)
+2. Refinar estilos web/mobile (T3.6)
 3. Testes E2E e lint (Fase 4)
 4. Configurar CI/CD (GitHub Actions)
 5. Documentar o projeto
